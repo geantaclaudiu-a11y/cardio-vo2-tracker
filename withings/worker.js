@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v5)
+ * Withings sync service for Cardio & VO2 (v6)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
