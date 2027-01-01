@@ -6,12 +6,19 @@ Everything runs in the browser with zero backend and zero tracking; all data sta
 
 ## Tabs
 
-- **Today** – training readiness ring, daily challenge, today's workout with a guided timer, morning check-in (resting HR, sleep, weight), calorie estimates
+- **Today** – training readiness ring, tappable daily challenge (log weight, sleep or resting HR right from it), today's workout with a guided timer, morning check-in, calorie estimates
 - **Plan** – the adaptive 30-day calendar (missed sessions auto-reschedule; sessions adapt to your logged RPE/HR)
 - **Progress** – completion ring, minutes per week, activity mix, sleep & weight charts, VO2max estimate, achievements, adaptation log
 - **Train** – the longevity maintenance week (easy volume + 4×4 intervals + two strength sessions) and a logger for extra sessions: strength, HIIT, run, cycling, swimming, rowing, walk, yoga, racquet, stairs, hike, stretching
 - **Longevity** – the predictor: starts from the WHO world life expectancy (73.3 yrs, 2024) and personalizes it from 32 research-graded factors: vitals, medical history, fitness, substances, food, sleep & mind, prevention, family history. Shows what moves your number, your biggest levers, your ceiling, and the science behind each factor
-- **Settings** – Withings CSV import, backup export/import
+- **Settings** – Withings account auto-sync (see [withings/README.md](withings/README.md)) and CSV import, backup export/import
+
+## Withings sync
+
+Two ways to get your Withings data in:
+
+1. **Auto-sync** (recommended): deploy the free bridge service once — full instructions in [withings/README.md](withings/README.md). The app then pulls resting HR, sleep and weight automatically on open.
+2. **CSV import**: withings.com → Download my data → import in Settings.
 
 ## Key sources
 

@@ -381,9 +381,25 @@
 
   <!-- SETTINGS -->
   <div id="viewSet" class="hidden">
-    <h2>Withings sync</h2>
+    <h2>Withings account (auto-sync)</h2>
     <div class="card">
-      <p class="muted" style="margin-bottom:12px">Import a Withings CSV export to pull in resting HR, sleep and weight automatically. Data stays on your phone.</p>
+      <p class="muted" style="margin-bottom:12px">Connect your Withings account once and the app pulls your resting HR, sleep and weight automatically — on open and with the Sync now button. One-time setup: deploy the free sync service (instructions in <b>withings/README.md</b> in this repo), then paste its URL and token here.</p>
+      <label>Sync service URL</label>
+      <input type="text" id="wUrl" placeholder="https://your-worker.workers.dev" autocapitalize="off" autocorrect="off">
+      <div style="height:8px"></div>
+      <label>Sync token (you set it when deploying the service)</label>
+      <input type="text" id="wToken" placeholder="a random secret" autocapitalize="off" autocorrect="off">
+      <div class="importbox" style="margin-top:12px">
+        <button class="primary small" onclick="withingsSaveCfg()">Save</button>
+        <button class="ghost small" onclick="withingsConnect()">Connect account</button>
+        <button class="ghost small" onclick="withingsSyncNow()">Sync now</button>
+        <button class="ghost small" style="color:var(--warn)" onclick="withingsForget()">Forget</button>
+      </div>
+      <div class="muted" id="wStatus" style="margin-top:10px"></div>
+    </div>
+    <h2>Withings CSV import</h2>
+    <div class="card">
+      <p class="muted" style="margin-bottom:12px">No sync service? Import a Withings CSV export instead: withings.com → Download my data, or the app's export. Pulls in resting HR, sleep and weight in one go. Data stays on your phone.</p>
       <input type="file" id="withingsFile" accept=".csv" style="padding:8px;font-size:.72rem;background:#f5f6fa;border:1px solid var(--line);border-radius:12px;color:var(--txt);width:100%">
       <div class="muted" id="importMsg" style="margin-top:8px"></div>
     </div>
@@ -420,6 +436,11 @@
   <div id="dayBody"></div>
 </div>
 
+<div class="sheet" id="quickSheet">
+  <div class="grab"></div>
+  <div id="quickBody"></div>
+</div>
+
 <div class="sheet" id="timerSheet">
   <div class="grab"></div>
   <div class="phase-big" id="tPhase">Warm-up</div>
@@ -453,6 +474,7 @@ let rhr  = load("ft30b_rhr", []);
 let makeup = load("ft30b_makeup", []);
 let extras = load("ft30b_extra", []);
 let chal = load("ft30b_chal", {});
+let withingsCfg = load("ft30b_withings", null);
 let calCursor = new Date(dayDate(0)); calCursor.setDate(1);
 
 function dayDate(i){ return new Date(state.start + i*DAY_MS); }
@@ -684,13 +706,13 @@ function extrasKcal(){ return extras.reduce((s,e)=>s+(e.kcal||0),0); }
 
 // ---------- daily challenge ----------
 const CHALLENGES = [
-  { icon:"🚶", name:"Add a 20-minute walk", done:()=> metToday("walk",20)||metToday("hike",20)||planDoneToday() },
-  { icon:"❤️", name:"Log your resting HR", done:()=> !!rhrToday() },
-  { icon:"🔥", name:"Complete today's session", done:()=> planDoneToday()||metToday(null,30) },
-  { icon:"😴", name:"Log your sleep hours", done:()=> { const r=rhrToday(); return !!(r&&r.sleep!=null); } },
-  { icon:"🧘", name:"10 minutes of mobility", done:()=> metToday("yoga",10)||metToday("stretch",10)||planDoneToday() },
-  { icon:"⚖️", name:"Log your weight", done:()=> { const r=rhrToday(); return !!(r&&r.weight!=null); } },
-  { icon:"🏔️", name:"Go long today", done:()=> planDoneToday()||metToday(null,60) }
+  { icon:"🚶", name:"Add a 20-minute walk", kind:"activity", xtype:"walk", done:()=> metToday("walk",20)||metToday("hike",20)||planDoneToday() },
+  { icon:"❤️", name:"Log your resting HR", kind:"rhr", done:()=> !!rhrToday() },
+  { icon:"🔥", name:"Complete today's session", kind:"activity", xtype:null, done:()=> planDoneToday()||metToday(null,30) },
+  { icon:"😴", name:"Log your sleep hours", kind:"sleep", done:()=> { const r=rhrToday(); return !!(r&&r.sleep!=null); } },
+  { icon:"🧘", name:"10 minutes of mobility", kind:"activity", xtype:"yoga", done:()=> metToday("yoga",10)||metToday("stretch",10)||planDoneToday() },
+  { icon:"⚖️", name:"Log your weight", kind:"weight", done:()=> { const r=rhrToday(); return !!(r&&r.weight!=null); } },
+  { icon:"🏔️", name:"Go long today", kind:"activity", xtype:null, done:()=> planDoneToday()||metToday(null,60) }
 ];
 function rhrToday(){ return rhr.find(r=>r.date===fmt(today))||null; }
 function planDoneToday(){ const i=todayIdx(); return i>=0&&isDone(i); }
@@ -741,6 +763,60 @@ function logExtra(){
 }
 function delExtra(ts){
   extras=extras.filter(e=>e.ts!==ts); save("ft30b_extra",extras); renderTrain();
+}
+
+// ---------- withings account sync ----------
+function withingsSaveCfg(){
+  const url=(document.getElementById("wUrl").value||"").trim().replace(/\/+$/,"");
+  const token=(document.getElementById("wToken").value||"").trim();
+  if(!url){ withingsForget(); return; }
+  withingsCfg={ url:url, token:token, lastSync:(withingsCfg&&withingsCfg.lastSync)||0 };
+  save("ft30b_withings", withingsCfg);
+  toast("Sync settings saved ✓");
+  renderWithingsCard();
+}
+function withingsConnect(){
+  const url=(document.getElementById("wUrl").value||"").trim().replace(/\/+$/,"");
+  if(url && (!withingsCfg || withingsCfg.url!==url)){ withingsSaveCfg(); }
+  if(!withingsCfg || !withingsCfg.url){ toast("Enter your sync service URL first"); return; }
+  window.open(withingsCfg.url+"/auth","_blank");
+}
+function withingsForget(){
+  withingsCfg=null; save("ft30b_withings",null);
+  document.getElementById("wUrl").value=""; document.getElementById("wToken").value="";
+  toast("Withings connection removed");
+  renderWithingsCard();
+}
+async function withingsSyncNow(quiet){
+  if(!withingsCfg || !withingsCfg.url){ if(!quiet) toast("Add your sync service URL in Settings first"); return; }
+  if(!quiet) toast("Syncing with Withings…");
+  try{
+    const u=withingsCfg.url+"/api/measurements?days=90"+(withingsCfg.token?"&token="+encodeURIComponent(withingsCfg.token):"");
+    const res=await fetch(u);
+    if(!res.ok) throw new Error("HTTP "+res.status);
+    const d=await res.json();
+    let n=0;
+    (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
+    (d.sleep||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), sleep:m.sleep}); n++; });
+    (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
+    withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
+    if(!quiet) toast(n?("Withings synced: "+n+" entries ✓"):"Connected, but no data found yet");
+    renderAll();
+    if(!document.getElementById("viewSet").classList.contains("hidden")) renderWithingsCard();
+  }catch(e){ if(!quiet) toast("Sync failed: "+(e.message||"check the URL and token")); }
+}
+function renderWithingsCard(){
+  const st=document.getElementById("wStatus"); if(!st) return;
+  if(withingsCfg && withingsCfg.url){
+    const el1=document.getElementById("wUrl"); if(el1 && !el1.value) el1.value=withingsCfg.url;
+    const el2=document.getElementById("wToken"); if(el2 && !el2.value) el2.value=withingsCfg.token||"";
+    const ago=withingsCfg.lastSync?Math.round((Date.now()-withingsCfg.lastSync)/3600000):null;
+    st.innerHTML="Connected service: <b>"+withingsCfg.url+"</b><br>"+
+      (ago===null?"Not synced yet.":ago<1?"Last sync: less than an hour ago.":"Last sync: ~"+ago+"h ago.")+
+      "<br>Syncs automatically on open (at most every 6 hours), or use Sync now.";
+  } else {
+    st.textContent="Not connected. Deploy the free sync service (see withings/README.md in the repo), paste its URL and token, then Connect account.";
+  }
 }
 
 /*__KEEPBLOCK__*/
@@ -921,6 +997,7 @@ function showTab(t){
   if(t==="home") renderHome();
   if(t==="train") renderTrain();
   if(t==="lng") renderLng();
+  if(t==="set") renderWithingsCard();
   window.scrollTo(0,0);
 }
 function closeSheets(){
@@ -1011,7 +1088,10 @@ function renderChallenge(){
   const s = challengeStreak();
   const C=2*Math.PI*26;
   const el=document.getElementById("challengeCard");
-  el.innerHTML=`<div class="card chall">
+  const hint = met ? "Done for today ✓"
+    : c.kind==="activity" ? "Tap to log a session ›"
+    : "Tap to log it now ›";
+  el.innerHTML=`<div class="card chall" style="cursor:pointer" onclick="challengeTap()">
     <svg width="62" height="62" viewBox="0 0 64 64">
       <circle cx="32" cy="32" r="26" fill="none" stroke="#eef1f6" stroke-width="8"/>
       <circle cx="32" cy="32" r="26" fill="none" stroke="${met?"#22b07d":"#ff8a4c"}" stroke-width="8" stroke-linecap="round"
@@ -1020,9 +1100,56 @@ function renderChallenge(){
     </svg>
     <div class="ctxt">
       <div class="cname">Daily challenge · ${c.name}</div>
-      <div class="cstreak">${met?"Complete! Nice. ":s>0?s+"-day challenge streak · ":"Not yet · "}resets tomorrow morning</div>
+      <div class="cstreak">${met?"Complete! Nice. ":s>0?s+"-day challenge streak · ":""}${hint}</div>
     </div>
   </div>`;
+}
+function challengeTap(){
+  const {c, met} = evalChallenge();
+  if (met){ toast("Already done today ✓"); return; }
+  if (c.kind==="rhr"||c.kind==="sleep"||c.kind==="weight"){
+    renderQuickSheet(c.kind);
+    document.getElementById("ovl").classList.add("show");
+    document.getElementById("quickSheet").classList.add("show");
+  } else {
+    showTab("train");
+    if (c.xtype){ extraSel=c.xtype; renderTrain(); }
+    setTimeout(function(){ document.getElementById("extraMin").focus(); }, 200);
+    toast(c.xtype ? "Log it below ✓" : "Today's session or an extra one?");
+  }
+}
+function renderQuickSheet(kind){
+  const defs = {
+    rhr:   { label:"Resting HR (bpm)", ph:"60-70 typical", mode:"numeric", tip:"Measure right after waking, before getting up." },
+    sleep: { label:"Last night's sleep (hours)", ph:"7.5", mode:"decimal", tip:"Aim for 7h or more for recovery." },
+    weight:{ label:"Weight (kg)", ph:"78", mode:"decimal", tip:"Same time of day, same conditions, for a comparable trend." }
+  };
+  const d = defs[kind];
+  document.getElementById("quickBody").innerHTML=`
+    <div class="title" style="font-weight:800;font-size:1.05rem">Daily challenge</div>
+    <div class="muted" style="margin-top:4px">${d.label}</div>
+    <div style="margin-top:14px">
+      <label>${d.label}</label>
+      <input type="number" inputmode="${d.mode}" id="quickVal" placeholder="${d.ph}" autofocus>
+    </div>
+    <div class="muted" style="margin-top:8px">${d.tip}</div>
+    <div class="timerbtns">
+      <button class="primary" onclick="saveQuickLog('${kind}')">Save</button>
+      <button class="ghost" onclick="closeSheets()">Close</button>
+    </div>`;
+  setTimeout(function(){ const q=document.getElementById("quickVal"); if(q) q.focus(); }, 250);
+}
+function saveQuickLog(kind){
+  const v=Number((document.getElementById("quickVal")||{}).value);
+  if(!v){ toast("Enter a value first"); return; }
+  const entry={date:fmt(today)};
+  if(kind==="rhr"){ if(v<30||v>=120){ toast("Resting HR looks off"); return; } entry.bpm=v; }
+  else if(kind==="sleep"){ if(v<=0||v>16){ toast("Sleep hours look off"); return; } entry.sleep=Math.round(v*60); }
+  else if(kind==="weight"){ if(v<30||v>250){ toast("Weight looks off"); return; } entry.weight=v; }
+  upsertRhr(entry);
+  closeSheets();
+  toast("Challenge logged ✓ Nice.");
+  renderAll();
 }
 
 // ---------- calendar ----------
@@ -1328,6 +1455,9 @@ function toggleTimer(){
 window.openTimer=openTimer; window.toggleTimer=toggleTimer; window.closeSheets=closeSheets;
 window.showTab=showTab; window.addCheckin=addCheckin; window.exportData=exportData; window.resetPlan=resetPlan;
 window.calMove=calMove; window.openDay=openDay; window.logExtra=logExtra; window.delExtra=delExtra;
+window.challengeTap=challengeTap; window.saveQuickLog=saveQuickLog;
+window.withingsSaveCfg=withingsSaveCfg; window.withingsConnect=withingsConnect;
+window.withingsSyncNow=withingsSyncNow; window.withingsForget=withingsForget;
 
 // ============================================================
 // LONGEVITY PREDICTOR (merged tab)
@@ -1797,6 +1927,9 @@ document.body.addEventListener("click", function(e){
 wireLng();
 reschedule();
 renderAll();
+if (withingsCfg && withingsCfg.url && Date.now()-(withingsCfg.lastSync||0) > 6*3600*1000){
+  withingsSyncNow(true);
+}
 </script>
 </body>
 </html>
