@@ -100,8 +100,8 @@ async function fetchSleep(tokens, startSec) {
     action: "getsummary",
     access_token: tokens.access_token,
     data_fields: "asleepduration,sleepingduration",
-    startdate: String(startSec),
-    enddate: String(Math.floor(Date.now() / 1000)),
+    startdateymd: ymd(new Date((startSec - 86400) * 1000)),
+    enddateymd: ymd(new Date()),
   }), "Sleep API");
   const sleep = {};
   ((d.body && d.body.series) || []).forEach((s) => {
@@ -227,7 +227,7 @@ export default {
       if (!c.sync_token || url.searchParams.get("token") !== c.sync_token) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v5 debug ==="];
+      const lines = ["=== withings-sync v6 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -280,6 +280,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v5. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v6. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
