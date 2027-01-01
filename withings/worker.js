@@ -1,5 +1,6 @@
 /**
- * Withings sync service for Cardio & VO2 (v2 - defensive error handling)
+ * Withings sync service for Cardio & VO2 (v3)
+ * Uses the current Withings v2 OAuth endpoint (wbsapi.withings.net/v2/oauth2, action=requesttoken).
  * Endpoints: /auth -> /callback -> /api/measurements
  */
 
@@ -9,7 +10,7 @@ const CORS = {
   "Access-Control-Allow-Headers": "*",
 };
 const AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2";
-const TOKEN_URL = "https://account.withings.com/oauth2/token";
+const TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2";
 const API = "https://wbsapi.withings.net";
 const SCOPES = "user.info,user.metrics,user.activity,user.sleepevents";
 
@@ -41,6 +42,7 @@ async function getTokens(env) {
   const c = cfg(env);
   if (t.expires_at && Date.now() / 1000 > t.expires_at - 60) {
     const body = new URLSearchParams({
+      action: "requesttoken",
       grant_type: "refresh_token",
       client_id: c.client_id,
       client_secret: c.client_secret,
@@ -48,8 +50,9 @@ async function getTokens(env) {
     });
     const r = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
     const d = await parseJson(r, "Token refresh");
-    if (!d.access_token) throw new Error("Token refresh failed: " + JSON.stringify(d).slice(0, 200));
-    t = { ...d, expires_at: Math.floor(Date.now() / 1000) + (d.expires_in || 10800) };
+    const b = d.body || {};
+    if (d.status !== 0 || !b.access_token) throw new Error("Token refresh failed: " + JSON.stringify(d).slice(0, 200));
+    t = { ...b, expires_at: Math.floor(Date.now() / 1000) + (b.expires_in || 10800) };
     await env.WITHINGS_KV.put("tokens", JSON.stringify(t));
   }
   return t;
@@ -136,6 +139,7 @@ export default {
       if (!env.WITHINGS_KV) return jerr("KV binding missing: add a binding named WITHINGS_KV, then Deploy", 500);
       try {
         const body = new URLSearchParams({
+          action: "requesttoken",
           grant_type: "authorization_code",
           client_id: c.client_id,
           client_secret: c.client_secret,
@@ -144,10 +148,11 @@ export default {
         });
         const r = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
         const d = await parseJson(r, "Token exchange");
-        if (!d.access_token) {
+        const b = d.body || {};
+        if (d.status !== 0 || !b.access_token) {
           return new Response("Withings connect failed (HTTP " + r.status + "): " + JSON.stringify(d).slice(0, 400), { status: 400, headers: CORS });
         }
-        await env.WITHINGS_KV.put("tokens", JSON.stringify({ ...d, expires_at: Math.floor(Date.now() / 1000) + (d.expires_in || 10800) }));
+        await env.WITHINGS_KV.put("tokens", JSON.stringify({ ...b, expires_at: Math.floor(Date.now() / 1000) + (b.expires_in || 10800) }));
         const target = env.APP_URL || url.origin + "/done";
         return Response.redirect(target + (target.includes("?") ? "&" : "?") + "withings=connected", 302);
       } catch (e) {
@@ -182,6 +187,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v2. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v3. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
