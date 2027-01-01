@@ -89,6 +89,10 @@
   .grab { width:40px; height:4px; border-radius:999px; background:var(--line); margin:0 auto 16px; }
   .sheet .title { font-weight:800; font-size:1.05rem; }
   .zt { font-size:.62rem; border:1px solid var(--line); color:var(--mut); border-radius:999px; padding:3px 9px; margin-left:6px; white-space:nowrap; }
+  .exgrid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .ex { background:#0d1628; border:1px solid var(--line); border-radius:12px; padding:8px; text-align:center; }
+  .exn { font-size:.66rem; font-weight:800; margin-top:4px; }
+  .exs2 { font-size:.58rem; color:var(--mut); }
   .phase { display:inline-block; font-size:.6rem; padding:2px 8px; border-radius:999px; margin-left:6px; font-weight:700; }
   .ph1 { background:#1e3a5f; color:#93c5fd; } .ph2 { background:#42300f; color:#fbbf24; } .ph3 { background:#3b1d2a; color:#fb7185; }
   .det { font-size:.78rem; color:var(--mut); margin-top:8px; line-height:1.5; }
@@ -849,12 +853,82 @@ window.openTimer=openTimer; window.toggleTimer=toggleTimer; window.closeSheets=c
 window.showTab=showTab; window.addRhr=addRhr; window.exportData=exportData; window.resetPlan=resetPlan;
 window.calMove=calMove; window.openDay=openDay;
 
+// ---------- exercise diagrams ----------
+const S_FIG='stroke="#fb923c" stroke-width="3.2" stroke-linecap="round" fill="none"';
+const S_GND='stroke="#28395c" stroke-width="2"';
+const S_ARW='stroke="#fbbf24" stroke-width="2.5" fill="none" stroke-linecap="round"';
+function svgWrap(inner){ return '<svg viewBox="0 0 160 120" style="width:100%;height:auto;display:block">'+inner+'</svg>'; }
+const EX_SVGS = {
+  squat: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <circle cx="80" cy="30" r="8" fill="#fb923c"/>
+    <line x1="80" y1="38" x2="80" y2="72" ${S_FIG}/>
+    <line x1="80" y1="72" x2="68" y2="108" ${S_FIG}/><line x1="80" y1="72" x2="92" y2="108" ${S_FIG}/>
+    <line x1="80" y1="46" x2="93" y2="52" ${S_FIG}/>
+    <rect x="92" y="48" width="12" height="12" rx="2" fill="#fb923c"/>
+    <path d="M62,96 Q48,100 44,108" ${S_ARW}/>
+    <path d="M44,108 L52,107 M44,108 L47,100" ${S_ARW}/>`),
+  pushup: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <circle cx="35" cy="70" r="7" fill="#fb923c"/>
+    <line x1="42" y1="73" x2="105" y2="88" ${S_FIG}/>
+    <line x1="105" y1="88" x2="118" y2="104" ${S_FIG}/>
+    <line x1="52" y1="76" x2="52" y2="106" ${S_FIG}/>
+    <path d="M68,86 L68,102" ${S_ARW}/><path d="M68,102 L63,95 M68,102 L73,95" ${S_ARW}/>`),
+  row: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <rect x="85" y="84" width="48" height="7" rx="2" fill="#28395c"/>
+    <circle cx="95" cy="40" r="7" fill="#fb923c"/>
+    <line x1="95" y1="47" x2="95" y2="82" ${S_FIG}/>
+    <line x1="95" y1="84" x2="62" y2="84" ${S_FIG}/><line x1="62" y1="84" x2="62" y2="106" ${S_FIG}/>
+    <line x1="95" y1="52" x2="42" y2="52" ${S_FIG}/>
+    <circle cx="38" cy="52" r="4" fill="#fb923c"/>
+    <line x1="38" y1="52" x2="38" y2="12" ${S_GND}/><circle cx="38" cy="10" r="4" fill="#28395c"/>
+    <path d="M60,44 L84,46" ${S_ARW}/><path d="M84,46 L76,42 M84,46 L78,52" ${S_ARW}/>`),
+  plank: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <circle cx="40" cy="78" r="7" fill="#fb923c"/>
+    <line x1="47" y1="81" x2="120" y2="68" ${S_FIG}/>
+    <line x1="120" y1="68" x2="134" y2="82" ${S_FIG}/>
+    <line x1="50" y1="84" x2="50" y2="106" ${S_FIG}/>
+    <line x1="50" y1="106" x2="70" y2="106" ${S_FIG}/>
+    <path d="M88,86 A16,16 0 1 1 103,98" ${S_ARW}/>`),
+  rdl: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <circle cx="80" cy="28" r="8" fill="#fb923c"/>
+    <line x1="80" y1="36" x2="80" y2="70" ${S_FIG}/>
+    <line x1="80" y1="70" x2="70" y2="108" ${S_FIG}/><line x1="80" y1="70" x2="90" y2="108" ${S_FIG}/>
+    <line x1="80" y1="46" x2="74" y2="82" ${S_FIG}/>
+    <rect x="69" y="82" width="10" height="16" rx="2" fill="#fb923c"/>
+    <path d="M94,52 Q120,60 116,92" ${S_ARW}/>
+    <path d="M116,92 L121,85 M116,92 L109,88" ${S_ARW}/>`),
+  ohp: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <circle cx="80" cy="40" r="8" fill="#fb923c"/>
+    <line x1="80" y1="48" x2="80" y2="76" ${S_FIG}/>
+    <line x1="80" y1="76" x2="68" y2="108" ${S_FIG}/><line x1="80" y1="76" x2="92" y2="108" ${S_FIG}/>
+    <line x1="80" y1="56" x2="66" y2="52" ${S_FIG}/><rect x="58" y="44" width="10" height="10" rx="2" fill="#fb923c"/>
+    <line x1="80" y1="56" x2="94" y2="52" ${S_FIG}/><rect x="94" y="44" width="10" height="10" rx="2" fill="#fb923c"/>
+    <path d="M80,34 L80,14" ${S_ARW}/><path d="M80,14 L74,22 M80,14 L86,22" ${S_ARW}/>`),
+  pulldown: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <rect x="85" y="84" width="48" height="7" rx="2" fill="#28395c"/>
+    <circle cx="95" cy="38" r="7" fill="#fb923c"/>
+    <line x1="95" y1="45" x2="95" y2="82" ${S_FIG}/>
+    <line x1="95" y1="84" x2="62" y2="84" ${S_FIG}/><line x1="62" y1="84" x2="62" y2="106" ${S_FIG}/>
+    <line x1="95" y1="50" x2="72" y2="16" ${S_FIG}/><line x1="95" y1="50" x2="118" y2="16" ${S_FIG}/>
+    <line x1="60" y1="14" x2="130" y2="14" ${S_FIG}/>
+    <path d="M70,22 L80,42" ${S_ARW}/><path d="M80,42 L71,38 M80,42 L75,48" ${S_ARW}/>`),
+  carry: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <circle cx="70" cy="30" r="8" fill="#fb923c"/>
+    <line x1="70" y1="38" x2="70" y2="70" ${S_FIG}/>
+    <line x1="70" y1="70" x2="52" y2="108" ${S_FIG}/><line x1="70" y1="70" x2="88" y2="108" ${S_FIG}/>
+    <line x1="70" y1="46" x2="60" y2="78" ${S_FIG}/><line x1="70" y1="46" x2="80" y2="78" ${S_FIG}/>
+    <rect x="54" y="78" width="10" height="16" rx="2" fill="#fb923c"/>
+    <rect x="78" y="78" width="10" height="16" rx="2" fill="#fb923c"/>
+    <path d="M100,58 L136,58" ${S_ARW}/><path d="M136,58 L128,52 M136,58 L128,64" ${S_ARW}/>`)
+};
+
 // ---------- longevity mode ----------
 const LIVE_WEEK = [
   { d:"Monday", icon:"🏃", title:"Easy Aerobic", work:true,
     detail:"45-60 min run, bike or row at conversational pace (107-125 bpm). The volume that keeps your engine.",
     tips:"<b>Keep it social:</b> this is the session to do with a friend or podcast. If you can't speak in full sentences, slow down — easy means easy." },
   { d:"Tuesday", icon:"🏋️", title:"Strength A · Full Body 30 min", work:true,
+    exs:[{k:"squat",n:"Goblet Squat",s:"3×8"},{k:"pushup",n:"Push-up / Bench",s:"3×8"},{k:"row",n:"Seated Row",s:"3×10"},{k:"plank",n:"Plank",s:"3×40s"}],
     detail:"Goblet squat 3×8 · Push-ups or bench press 3×8 · Seated row 3×10 · Plank 3×40s. 2 min rest between sets.",
     tips:"<b>How:</b> pick a weight where the last 2 reps feel hard but clean. Machines are fine. This session covers the four fundamental patterns: squat, push, pull, brace — the minimum effective strength dose for longevity." },
   { d:"Wednesday", icon:"🚴", title:"4×4 Intervals (VO2max)", work:true,
@@ -864,6 +938,7 @@ const LIVE_WEEK = [
     detail:"45 min easy row/bike, OR swap in tennis, padel or pickleball — the most longevity-friendly sports in the research.",
     tips:"<b>Racquet swap:</b> games count fully as this session. The stop-start bursts are effectively natural intervals, and the social side adds its own benefit." },
   { d:"Friday", icon:"🏋️", title:"Strength B · Full Body 30 min", work:true,
+    exs:[{k:"rdl",n:"Romanian Deadlift",s:"3×8"},{k:"ohp",n:"Overhead Press",s:"3×8"},{k:"pulldown",n:"Lat Pulldown",s:"3×8"},{k:"carry",n:"Farmer Carry",s:"3×30s"}],
     detail:"Romanian deadlift or hip hinge 3×8 · Overhead press 3×8 · Lat pulldown or pull-up 3×8 · Farmer carry 3×30s.",
     tips:"<b>How:</b> hinge and carry patterns protect the back and grip strength — both independent longevity markers. Add a little weight most weeks; slow, steady progression beats hero sessions." },
   { d:"Saturday", icon:"🔁", title:"Long Easy Session", work:true,
@@ -894,6 +969,7 @@ function renderLive(){
         <div style="flex:1;min-width:0">
           <span class="title">${s.icon} ${s.d}: ${s.title}</span>${isToday?'<span class="zt">Today</span>':""}
           <div class="det">${s.detail}</div>
+          ${s.exs?`<div class="exgrid">${s.exs.map(e=>`<div class="ex">${EX_SVGS[e.k]}<div class="exn">${e.n}</div><div class="exs2">${e.s} · 2 min rest</div></div>`).join("")}</div>`:""}
           ${s.tips?`<div class="full">${s.tips}</div>`:""}
           ${s.work?`
           <div class="inputs">
