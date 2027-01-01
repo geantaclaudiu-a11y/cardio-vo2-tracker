@@ -97,6 +97,19 @@
            transition:transform .3s; z-index:50; box-shadow:0 8px 24px rgba(0,0,0,.4); }
   .toast.show { transform:translateX(-50%) translateY(0); }
   .hidden { display:none; }
+  /* timer sheet */
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:30; display:none; }
+  .overlay.show { display:block; }
+  .sheet { position:fixed; inset:auto 0 0 0; max-width:560px; margin:0 auto; background:#0d1628;
+           border-radius:24px 24px 0 0; border:1px solid var(--line); padding:24px 20px 42px;
+           box-shadow:0 -12px 40px rgba(0,0,0,.6); z-index:40; display:none; }
+  .sheet.show { display:block; }
+  .phase-big { font-size:.95rem; font-weight:800; color:var(--acc2); text-transform:uppercase; letter-spacing:.12em; text-align:center; }
+  .clock { font-size:4rem; font-weight:800; text-align:center; margin:12px 0 6px; letter-spacing:-.03em;
+           background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; font-variant-numeric:tabular-nums; }
+  .next-ph { font-size:.72rem; color:var(--mut); text-align:center; margin-bottom:14px; }
+  .timerbtns { display:flex; gap:10px; margin-top:18px; }
+  .timerbtns .primary { flex:1; }
 </style>
 </head>
 <body>
@@ -177,6 +190,21 @@
     <h2>Minutes per week</h2>
     <div class="card"><div id="weekChart"></div></div>
 
+    <h2>Sleep &amp; weight (Withings)</h2>
+    <div class="card">
+      <div class="tiles" style="grid-template-columns:1fr 1fr; margin-bottom:12px">
+        <div class="tile"><div class="v" id="sSleep">–</div><div class="l">LAST NIGHT SLEEP</div></div>
+        <div class="tile"><div class="v" id="sWeight">–</div><div class="l">LATEST WEIGHT (KG)</div></div>
+      </div>
+      <div id="sleepChart"></div>
+      <div id="weightChart"></div>
+    </div>
+
+    <div class="card hidden" id="vo2Card">
+      <div class="statline"><span>🏁 Estimated VO2max</span><b id="vo2Val"></b></div>
+      <div class="muted" id="vo2Note" style="margin-top:6px"></div>
+    </div>
+
     <h2>How your plan is adjusting</h2>
     <div class="card">
       <div class="log" id="adjLog"></div>
@@ -192,6 +220,18 @@
       </div>
       <input type="file" id="importFile" accept=".json" class="hidden">
     </div>
+  </div>
+</div>
+
+<div class="overlay" id="ovl" onclick="closeTimer()"></div>
+<div class="sheet" id="timerSheet">
+  <div class="phase-big" id="tPhase">Warm-up</div>
+  <div class="clock" id="tClock">15:00</div>
+  <div class="next-ph" id="tNext"></div>
+  <div class="bar"><div id="tBar" style="width:0%"></div></div>
+  <div class="timerbtns">
+    <button class="primary" id="tBtn" onclick="toggleTimer()">▶ Start</button>
+    <button class="ghost" onclick="closeTimer()">Close</button>
   </div>
 </div>
 
@@ -380,6 +420,72 @@ function resetPlan(){
   location.reload();
 }
 
+// ---------- guided timer ----------
+let tmr = null, tick = null;
+function buildPhases(work){
+  if (work==="intervals"){ const ph=[{n:"Warm-up",len:15*60}];
+    for(let r=0;r<state.reps;r++){ ph.push({n:"Hard "+(r+1)+"/"+state.reps,len:state.repLen*60}); ph.push({n:"Easy",len:state.restMin*60}); }
+    ph.push({n:"Cool-down",len:10*60}); return ph; }
+  if (work==="tempo") return [{n:"Warm-up",len:15*60},{n:"Tempo — comfortably hard",len:state.tempoMin*60},{n:"Cool-down",len:15*60}];
+  if (work==="test") return [{n:"Warm-up",len:10*60},{n:"MAX EFFORT — 12 min",len:12*60},{n:"Cool-down",len:5*60}];
+  return [{n:"Steady easy",len:45*60}];
+}
+function fmtClock(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+function beep(times){
+  try{ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const a=new AC();
+    for(let k=0;k<(times||1);k++){ const o=a.createOscillator(),g=a.createGain();
+      o.connect(g); g.connect(a.destination); o.frequency.value=880;
+      const t=a.currentTime+k*0.6; g.gain.setValueAtTime(0.001,t);
+      g.gain.exponentialRampToValueAtTime(0.3,t+0.03); g.gain.exponentialRampToValueAtTime(0.001,t+0.45);
+      o.start(t); o.stop(t+0.5); }
+  }catch(e){}
+  if(navigator.vibrate){ try{ navigator.vibrate(200); }catch(e){} }
+}
+function openTimer(i){
+  const phases=buildPhases(planFor(i).work);
+  tmr={ i, phases, ix:0, left:phases[0].len, running:false, done:0 };
+  document.getElementById("ovl").classList.add("show");
+  document.getElementById("timerSheet").classList.add("show");
+  paintTimer();
+}
+function paintTimer(){
+  const ph=tmr.phases[tmr.ix], total=tmr.phases.reduce((s,p)=>s+p.len,0);
+  document.getElementById("tPhase").textContent=ph.n;
+  document.getElementById("tClock").textContent=fmtClock(tmr.left);
+  const nxt=tmr.phases[tmr.ix+1];
+  document.getElementById("tNext").textContent=nxt?("Next: "+nxt.n+" · "+fmtClock(nxt.len)):"Last phase — finish strong!";
+  document.getElementById("tBar").style.width=((tmr.done+(ph.len-tmr.left))/total*100)+"%";
+  document.getElementById("tBtn").textContent=tmr.running?"⏸ Pause":"▶ "+(tmr.done||tmr.left<ph.len?"Resume":"Start");
+}
+function toggleTimer(){
+  if(!tmr) return;
+  if(tmr.running){ tmr.running=false; clearInterval(tick); }
+  else { tmr.running=true;
+    tick=setInterval(()=>{
+      tmr.left--; tmr.done++;
+      if(tmr.left<=0){
+        beep(2); tmr.ix++;
+        if(tmr.ix>=tmr.phases.length){ clearInterval(tick); tmr.running=false;
+          beep(4);
+          logs[tmr.i]=logs[tmr.i]||{};
+          if(!logs[tmr.i].duration) logs[tmr.i].duration=Math.round(tmr.done/60);
+          logs[tmr.i].checked=true; save("ft30b_logs",logs);
+          closeTimer(); toast("Session complete! Logged ✓🎉"); renderAll(); return; }
+        tmr.left=tmr.phases[tmr.ix].len;
+      }
+      paintTimer();
+    },1000);
+  }
+  paintTimer();
+}
+function closeTimer(){
+  if(tmr&&tmr.running){ clearInterval(tick); tmr.running=false; }
+  document.getElementById("ovl").classList.remove("show");
+  document.getElementById("timerSheet").classList.remove("show");
+}
+window.openTimer=openTimer; window.toggleTimer=toggleTimer; window.closeTimer=closeTimer;
+
 // ---------- stats ----------
 function totals(){
   let done=0,total=0,min=0;
@@ -465,7 +571,7 @@ function renderToday(){
   const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=isDone(i);
   const isToday = d.getTime()===today.getTime();
   const daysAway = Math.round((d-today)/DAY_MS);
-  const when = isToday ? "Today" : (daysAway===1?"Tomorrow":fmt(d));
+  const when = isToday ? "Today" : (daysAway===1?"Tomorrow":"in "+daysAway+" days");
   el.innerHTML = `
   <div class="card today open">
     <div class="row">
@@ -478,6 +584,7 @@ function renderToday(){
         ${p.zone?`<div class="det" style="margin-top:4px">Target zone: <b style="color:var(--acc)">${p.zone} bpm</b></div>`:""}
         ${TIPS[p.work]?`<div class="full">${TIPS[p.work]}</div>`:""}
         ${p.work?logInputs(i,true):""}
+        ${p.work?`<div style="margin-top:10px"><button class="ghost small" onclick="openTimer(${i})">⏱ Guided timer</button></div>`:""}
       </div>
     </div>
   </div>`;
@@ -546,6 +653,41 @@ function renderProg(){
       <stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>
   </svg>`;
   document.getElementById("adjLog").innerHTML = state.adjLog.length ? state.adjLog.map(m=>"<div>"+m+"</div>").join("") : "<div>No adjustments yet. They appear here as you log workouts and Withings data.</div>";
+  // sleep & weight
+  const sl=rhr.filter(r=>r.sleep!=null).slice(-14);
+  const wt=rhr.filter(r=>r.weight!=null);
+  document.getElementById("sSleep").textContent = sl.length ? (sl[sl.length-1].sleep/60).toFixed(1)+"h" : "–";
+  document.getElementById("sWeight").textContent = wt.length ? wt[wt.length-1].weight : "–";
+  if(sl.length>=2){
+    const W=320,H=84,pad=8, maxS=Math.max(...sl.map(r=>r.sleep),480);
+    const bw=(W-pad*2)/sl.length-6;
+    document.getElementById("sleepChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
+      <line x1="${pad}" y1="${H-26-(420/maxS)*(H-38)}" x2="${W-pad}" y2="${H-26-(420/maxS)*(H-38)}" stroke="#f87171" stroke-dasharray="3,3" stroke-width="1"/>
+      <text x="${W-30}" y="${H-30-(420/maxS)*(H-38)}" fill="#f87171" style="font-size:8px">7h</text>
+      ${sl.map((r,ix)=>{ const h=Math.max(3,(r.sleep/maxS)*(H-38));
+        return `<rect x="${pad+ix*(bw+6)}" y="${H-26-h}" width="${bw}" height="${h}" rx="4" fill="url(#g1)" opacity="${r.sleep<420?0.45:1}"/>
+        <text x="${pad+ix*(bw+6)+bw/2}" y="${H-14}" text-anchor="middle" style="font-size:7px">${r.date.split(" ")[1]}</text>`; }).join("")}
+    </svg>`;
+  } else document.getElementById("sleepChart").innerHTML='<p class="muted">Import a Withings CSV with sleep data to see your last 14 nights (red line = 7h minimum for recovery).</p>';
+  if(wt.length>=2){
+    const W=320,H=70,pad=26;
+    const vals=wt.map(r=>r.weight); let mn=Math.min(...vals)-1, mx=Math.max(...vals)+1;
+    const x=i=>pad+i*(W-pad-6)/(wt.length-1), y=v=>H-18-(v-mn)/(mx-mn)*(H-30);
+    const pts=wt.map((r,i)=>x(i)+","+y(r.weight)).join(" ");
+    document.getElementById("weightChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
+      <polyline points="${pts}" fill="none" stroke="url(#g2)" stroke-width="2"/>
+      ${wt.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r.weight)}" r="2.5" fill="#fbbf24"/>`).join("")}
+      <text x="2" y="12">${mx.toFixed(1)}</text><text x="2" y="${H-10}">${mn.toFixed(1)}</text>
+    </svg>`;
+  } else document.getElementById("weightChart").innerHTML="";
+  // cooper VO2 estimate
+  const tl=logs[29];
+  if(tl){ const m=/(\d{2,5})\s*m/.exec(String(tl.rpe||"")+" "+String(tl.note||""));
+    if(m){ const vo2=(+m[1]-504.9)/44.73;
+      if(vo2>15&&vo2<85){ document.getElementById("vo2Card").classList.remove("hidden");
+        document.getElementById("vo2Val").textContent=vo2.toFixed(1)+" ml/kg/min";
+        document.getElementById("vo2Note").textContent="Cooper test: "+m[1]+"m in 12 min. Rough scale: 35 = average, 45 = fit, 54+ = excellent. Retest in 8 weeks to see your gains.";
+      } } }
 }
 
 function renderRhr(){
