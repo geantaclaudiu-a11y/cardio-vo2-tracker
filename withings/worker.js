@@ -1,7 +1,7 @@
 /**
- * Withings sync service for Cardio & VO2 (v3)
+ * Withings sync service for Cardio & VO2 (v4)
+ * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
  * Uses the current Withings v2 OAuth endpoint (wbsapi.withings.net/v2/oauth2, action=requesttoken).
- * Endpoints: /auth -> /callback -> /api/measurements
  */
 
 const CORS = {
@@ -21,6 +21,7 @@ function jok(data) {
   return new Response(JSON.stringify(data), { headers: { ...CORS, "Content-Type": "application/json" } });
 }
 function isoDay(sec) { return new Date(sec * 1000).toISOString().slice(0, 10); }
+function ymd(d) { return d.toISOString().slice(0, 10); }
 function cfg(env) {
   return {
     client_id: (env.WITHINGS_CLIENT_ID || "").trim(),
@@ -111,6 +112,62 @@ async function fetchSleep(tokens, startSec) {
   return sleep;
 }
 
+// Daily steps: v2/measure getactivity
+async function fetchSteps(tokens, days) {
+  const params = new URLSearchParams({
+    action: "getactivity",
+    access_token: tokens.access_token,
+    startdateymd: ymd(new Date(Date.now() - days * 86400000)),
+    enddateymd: ymd(new Date()),
+    data_fields: "steps",
+  });
+  const r = await fetch(API + "/v2/measure?" + params);
+  const d = await parseJson(r, "Activity API");
+  if (d.status !== 0) throw new Error("Withings activity API error " + d.status + ": " + JSON.stringify(d).slice(0, 150));
+  const steps = {};
+  ((d.body && d.body.activities) || []).forEach((a) => {
+    if (a.steps > 0) steps[a.date] = a.steps;
+  });
+  return steps;
+}
+
+// Workouts: v2/measure getworkouts (paginated)
+async function fetchWorkouts(tokens, days) {
+  const out = [];
+  let offset = 0, more = true, guard = 0;
+  while (more && guard++ < 20) {
+    const params = new URLSearchParams({
+      action: "getworkouts",
+      access_token: tokens.access_token,
+      startdateymd: ymd(new Date(Date.now() - days * 86400000)),
+      enddateymd: ymd(new Date()),
+      data_fields: "duration,calories,hr_average,steps,distance",
+      offset: String(offset),
+    });
+    const r = await fetch(API + "/v2/measure?" + params);
+    const d = await parseJson(r, "Workouts API");
+    if (d.status !== 0) throw new Error("Withings workouts API error " + d.status + ": " + JSON.stringify(d).slice(0, 150));
+    const b = d.body || {};
+    let series = [];
+    if (b.series) series = Array.isArray(b.series) ? b.series : [b.series];
+    series.forEach((s) => {
+      const data = s.data || {};
+      out.push({
+        id: (s.date * 100000) + (data.duration || 0), // stable dedupe key
+        category: s.category,
+        date: s.date,
+        duration: data.duration || 0,
+        calories: data.calories || 0,
+        hr: data.hr_average || 0,
+        steps: data.steps || 0,
+      });
+    });
+    more = b.more === true || b.more === 1;
+    offset = b.offset || 0;
+  }
+  return out;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -176,17 +233,24 @@ export default {
         const days = Math.min(120, Math.max(1, parseInt(url.searchParams.get("days") || "90")));
         const startSec = Math.floor(Date.now() / 1000) - days * 86400;
         const tokens = await getTokens(env);
-        const [meas, sleep] = await Promise.all([fetchMeasures(tokens, startSec), fetchSleep(tokens, startSec)]);
+        const [meas, sleep, steps, workouts] = await Promise.all([
+          fetchMeasures(tokens, startSec),
+          fetchSleep(tokens, startSec),
+          fetchSteps(tokens, 7),
+          fetchWorkouts(tokens, 30),
+        ]);
         return jok({
           rhr: Object.entries(meas.rhr).map(([date, v]) => ({ date: date, bpm: v.v })),
           weight: Object.entries(meas.weight).map(([date, v]) => ({ date: date, weight: v.v })),
           sleep: Object.entries(sleep).map(([date, min]) => ({ date: date, sleep: min })),
+          steps: Object.entries(steps).map(([date, s]) => ({ date: date, steps: s })),
+          workouts: workouts,
         });
       } catch (e) {
         return jerr(e.message || "Sync failed", 500);
       }
     }
 
-    return new Response("Withings sync service v3. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v4. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };

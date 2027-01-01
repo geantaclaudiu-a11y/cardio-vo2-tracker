@@ -277,6 +277,7 @@
         </div>
       </div>
       <button class="primary small" onclick="addCheckin()">Save</button>
+      <div class="statline" style="margin-top:12px"><span>Steps today</span><b id="tSteps">–</b></div>
       <div id="rhrChart"></div>
       <div id="rhrNote" class="muted" style="margin-top:6px">Log it each morning — 7+ bpm above your usual means take an extra rest day.</div>
     </div>
@@ -616,7 +617,7 @@ function importCsv(text){
   document.getElementById("importMsg").textContent = n ? ("Imported "+n+" days from Withings ✓") : "No usable rows found.";
   const last=rhr[rhr.length-1];
   if (last && last.sleep!=null && last.sleep<420) logAdj(last.date+": only "+(last.sleep/60).toFixed(1)+"h sleep from Withings → keep today easy.");
-  toast(n+" days imported ✓"); renderAll();
+  lngAutoFill(); toast(n+" days imported ✓"); renderAll();
 }
 function parseDur(s){
   s=(s||"").replace(/"/g,"").trim();
@@ -630,7 +631,7 @@ function parseDur(s){
 
 // ---------- backup ----------
 function exportData(){
-  const data = JSON.stringify({ state, logs, rhr, makeup, extras, chal, lng }, null, 2);
+  const data = JSON.stringify({ state, logs, rhr, makeup, extras, chal, lng, wids: load("ft30b_wids",[]) }, null, 2);
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));
   a.download="cardio-vo2-backup.json"; a.click();
@@ -648,13 +649,14 @@ document.getElementById("importFile").addEventListener("change", function(){
     if(d.extras) save("ft30b_extra", d.extras);
     if(d.chal) save("ft30b_chal", d.chal);
     if(d.lng) save("ft30b_lng", d.lng);
+    if(d.wids) save("ft30b_wids", d.wids);
     toast("Backup restored ✓"); location.reload();
   }catch(e){ toast("Invalid backup file"); } };
   rd.readAsText(f);
 });
 function resetPlan(){
   if(!confirm("Restart the 30-day plan from tomorrow? Your logs and resting HR history will be cleared.")) return;
-  ["ft30b_state","ft30b_logs","ft30b_makeup","ft30b_rhr","ft30b_extra","ft30b_chal","ft30b_lng"].forEach(k=>localStorage.removeItem(k));
+  ["ft30b_state","ft30b_logs","ft30b_makeup","ft30b_rhr","ft30b_extra","ft30b_chal","ft30b_lng","ft30b_wids"].forEach(k=>localStorage.removeItem(k));
   location.reload();
 }
 
@@ -706,7 +708,7 @@ function extrasKcal(){ return extras.reduce((s,e)=>s+(e.kcal||0),0); }
 
 // ---------- daily challenge ----------
 const CHALLENGES = [
-  { icon:"🚶", name:"Add a 20-minute walk", kind:"activity", xtype:"walk", done:()=> metToday("walk",20)||metToday("hike",20)||planDoneToday() },
+  { icon:"🚶", name:"Add a 20-minute walk", kind:"activity", xtype:"walk", done:()=> metToday("walk",20)||metToday("hike",20)||stepsToday()>=2000||planDoneToday() },
   { icon:"❤️", name:"Log your resting HR", kind:"rhr", done:()=> !!rhrToday() },
   { icon:"🔥", name:"Complete today's session", kind:"activity", xtype:null, done:()=> planDoneToday()||metToday(null,30) },
   { icon:"😴", name:"Log your sleep hours", kind:"sleep", done:()=> { const r=rhrToday(); return !!(r&&r.sleep!=null); } },
@@ -715,6 +717,7 @@ const CHALLENGES = [
   { icon:"🏔️", name:"Go long today", kind:"activity", xtype:null, done:()=> planDoneToday()||metToday(null,60) }
 ];
 function rhrToday(){ return rhr.find(r=>r.date===fmt(today))||null; }
+function stepsToday(){ const r=rhrToday(); return (r&&r.steps)||0; }
 function planDoneToday(){ const i=todayIdx(); return i>=0&&isDone(i); }
 function extrasToday(){ return extras.filter(e=>e.date===fmt(today)); }
 function metToday(type,min){ return extrasToday().some(e=>(!type||e.type===type)&&+e.min>=(min||1)); }
@@ -743,9 +746,12 @@ const EXTRA_TYPES = [
   { id:"racquet", icon:"🎾", name:"Racquet", met:7.5 },
   { id:"stairs", icon:"🪜", name:"Stairs", met:9 },
   { id:"hike", icon:"🥾", name:"Hike", met:6 },
-  { id:"stretch", icon:"🤸", name:"Stretch", met:2.5 }
+  { id:"stretch", icon:"🤸", name:"Stretch", met:2.5 },
+  { id:"other", icon:"⌚", name:"Other", met:6 }
 ];
 let extraSel = "strength";
+// Withings workout category -> app session type (codes verified against Withings OpenAPI)
+const W_CATEGORIES = {1:"walk",2:"run",3:"hike",5:"bike",6:"bike",7:"swim",12:"racquet",16:"strength",17:"strength",18:"other",19:"yoga",20:"other",21:"other",28:"yoga",187:"row",272:"other",306:"walk",307:"run",308:"bike",491:"stairs"};
 function logExtra(){
   const min=+document.getElementById("extraMin").value;
   if(!min||min<1||min>600){ toast("Enter the minutes"); return; }
@@ -766,6 +772,16 @@ function delExtra(ts){
 }
 
 // ---------- withings account sync ----------
+function lngAutoFill(){
+  // Prefill longevity answers from real data, only for questions not answered yet
+  const st=rhr.filter(r=>r.steps!=null).slice(-7);
+  if(st.length){ const avg=Math.round(st.reduce((s,r)=>s+r.steps,0)/st.length/500)*500; if(!lng.committed.includes("steps")&&avg>=500&&avg<=16000) lng.a.steps=avg; }
+  const sl=rhr.filter(r=>r.sleep!=null).slice(-7);
+  if(sl.length){ const avg=sl.reduce((s,r)=>s+r.sleep,0)/sl.length/60; const v=Math.min(11,Math.max(4,Math.round(avg*2)/2)); if(!lng.committed.includes("sleep")) lng.a.sleep=v; }
+  const wt=rhr.filter(r=>r.weight!=null);
+  if(wt.length){ const w=wt[wt.length-1].weight; if(!lng.committed.includes("weightKg")&&w>=40&&w<=180) lng.a.weightKg=Math.round(w); }
+  save("ft30b_lng",lng);
+}
 function withingsSaveCfg(){
   const url=(document.getElementById("wUrl").value||"").trim().replace(/\/+$/,"");
   const token=(document.getElementById("wToken").value||"").trim();
@@ -799,8 +815,23 @@ async function withingsSyncNow(quiet){
     (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
     (d.sleep||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), sleep:m.sleep}); n++; });
     (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
+    (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps}); n++; });
+    let wLogged=0;
+    let wids = load("ft30b_wids", []);
+    (d.workouts||[]).forEach(w=>{
+      if (wids.includes(w.id) || extras.some(e=>e.ts===w.id)) return;
+      const min=Math.round((w.duration||0)/60);
+      if (!min||min<5) return;
+      const t2=EXTRA_TYPES.find(x=>x.id===(W_CATEGORIES[w.category]||"other"))||EXTRA_TYPES[0];
+      const kcal=(w.calories&&w.calories>20)?Math.round(w.calories):kcalOf(min,t2.met,w.hr||0);
+      extras.push({ ts:w.id, date:fmt(new Date(w.date*1000)), type:t2.id, min, hr:w.hr||0, rpe:0, note:"⌚ Synced from Withings", kcal });
+      wids.push(w.id); wLogged++;
+    });
+    if(wLogged) save("ft30b_extra",extras);
+    save("ft30b_wids",wids);
+    lngAutoFill();
     withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
-    if(!quiet) toast(n?("Withings synced: "+n+" entries ✓"):"Connected, but no data found yet");
+    if(!quiet) toast("Withings synced ✓"+(wLogged?" · "+wLogged+" workouts logged":""));
     renderAll();
     if(!document.getElementById("viewSet").classList.contains("hidden")) renderWithingsCard();
   }catch(e){ if(!quiet) toast("Sync failed: "+(e.message||"check the URL and token")); }
@@ -1079,6 +1110,7 @@ function renderHome(){
   document.getElementById("tStreak").textContent=streak()+" 🔥";
   document.getElementById("tMin").textContent=t.min;
   document.getElementById("tKcal").textContent=(planKcal()+extrasKcal()).toLocaleString();
+  document.getElementById("tSteps").textContent=stepsToday()?stepsToday().toLocaleString()+" 👟":"– (syncs from Withings)";
   const last=rhr[rhr.length-1];
   if(last&&last.bpm>=72) document.getElementById("rhrNote").innerHTML='<span style="color:var(--warn)">Latest resting HR ('+last.bpm+' bpm) is high vs your 60-70 baseline — go easy today.</span>';
   renderRhr();
