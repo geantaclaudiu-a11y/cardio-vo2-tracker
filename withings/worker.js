@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v7)
+ * Withings sync service for Cardio & VO2 (v8)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -109,7 +109,7 @@ async function fetchSleep(tokens, startSec) {
   const d = await apiPost("/v2/sleep", new URLSearchParams({
     action: "getsummary",
     access_token: tokens.access_token,
-    data_fields: "asleepduration,sleepingduration",
+    data_fields: "asleepduration,sleepingduration,hr_min",
     startdateymd: ymd(new Date((startSec - 86400) * 1000)),
     enddateymd: ymd(new Date()),
   }), "Sleep API");
@@ -120,7 +120,8 @@ async function fetchSleep(tokens, startSec) {
     if (sec > 600) {
       const day = s.date || isoDay(s.startdate);
       const min = Math.round(sec / 60);
-      if (!sleep[day] || min > sleep[day]) sleep[day] = min;
+      const hrMin = Math.round((s.data && s.data.hr_min) || 0);
+      if (!sleep[day] || min > sleep[day].min) sleep[day] = { min: min, hrMin: hrMin };
     }
   });
   return sleep;
@@ -152,7 +153,7 @@ async function fetchWorkouts(tokens, days) {
       access_token: tokens.access_token,
       startdateymd: ymd(new Date(Date.now() - days * 86400000)),
       enddateymd: ymd(new Date()),
-      data_fields: "duration,calories,hr_average,steps,distance",
+      data_fields: "duration,calories,hr_average,hr_min,steps,distance",
       offset: String(offset),
     }), "Workouts API");
     const b = d.body || {};
@@ -167,6 +168,7 @@ async function fetchWorkouts(tokens, days) {
         duration: data.duration || 0,
         calories: data.calories || 0,
         hr: data.hr_average || 0,
+        hrMin: data.hr_min || 0,
         steps: data.steps || 0,
       });
     });
@@ -237,7 +239,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v7 debug ==="];
+      const lines = ["=== withings-sync v8 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -281,7 +283,7 @@ export default {
         return jok({
           rhr: Object.entries(meas.rhr).map(([date, v]) => ({ date: date, bpm: v.v })),
           weight: Object.entries(meas.weight).map(([date, v]) => ({ date: date, weight: v.v })),
-          sleep: Object.entries(sleep).map(([date, min]) => ({ date: date, sleep: min })),
+          sleep: Object.entries(sleep).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0 })),
           steps: Object.entries(steps).map(([date, s]) => ({ date: date, steps: s })),
           workouts: workouts,
         });
@@ -290,6 +292,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v7. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v8. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
