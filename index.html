@@ -1,0 +1,176 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f172a">
+<title>Cardio & VO2 Tracker</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏃</text></svg>">
+<style>
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#e2e8f0; --mut:#94a3b8; --acc:#fb923c; }
+  * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+  body { background:var(--bg); color:var(--txt); padding:16px 16px 40px; max-width:520px; margin:0 auto; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  h1 { font-size:1.25rem; }
+  .sub { font-size:.75rem; color:var(--mut); }
+  .badge { background:var(--acc); color:#fff; font-size:.75rem; font-weight:700; padding:4px 10px; border-radius:9999px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
+  .card.today { border-color:var(--acc); }
+  h2 { font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin:20px 0 8px; }
+  .row { display:flex; gap:10px; align-items:flex-start; }
+  .chk { width:20px; height:20px; min-width:20px; margin-top:2px; accent-color:var(--acc); cursor:pointer; }
+  .title { font-weight:600; }
+  .done .title { text-decoration:line-through; color:var(--mut); }
+  .zt { font-size:.65rem; border:1px solid var(--line); color:var(--mut); border-radius:9999px; padding:2px 8px; margin-left:6px; white-space:nowrap; }
+  .det { font-size:.75rem; color:var(--mut); margin-top:4px; }
+  .inputs { display:flex; gap:8px; margin-top:8px; }
+  input[type=number] { background:#0f172a; border:1px solid var(--line); border-radius:8px; color:var(--txt); padding:8px; font-size:.85rem; width:100%; }
+  input:focus { outline:1px solid var(--acc); }
+  .progress { background:#0f172a; border-radius:9999px; height:8px; overflow:hidden; margin-top:8px; }
+  .progress > div { background:var(--acc); height:100%; border-radius:9999px; transition:width .3s; }
+  .statline { display:flex; justify-content:space-between; font-size:.85rem; }
+  .statline b { color:var(--acc); }
+  .muted { font-size:.8rem; color:var(--mut); }
+  button { background:var(--acc); color:#fff; border:none; border-radius:8px; padding:10px 18px; font-weight:600; font-size:.85rem; cursor:pointer; }
+  .zones { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .zone .zl { font-size:.7rem; color:var(--mut); }
+  .zone .zv { font-weight:700; color:var(--acc); }
+  .rest-line { display:flex; gap:8px; align-items:flex-end; margin-bottom:12px; }
+  .rest-line div:first-child { flex:1; }
+  label { font-size:.7rem; color:var(--mut); display:block; margin-bottom:4px; }
+  svg text { fill:#64748b; font-size:9px; }
+  footer { font-size:.65rem; color:var(--mut); text-align:center; margin-top:20px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🏃 Cardio & VO2 Tracker</h1>
+    <div class="sub" id="weekLabel"></div>
+  </div>
+  <span class="badge" id="todayBadge"></span>
+</header>
+
+<div class="card">
+  <div class="statline"><span>Workouts done</span><b id="doneCount"></b></div>
+  <div class="progress"><div id="progressBar"></div></div>
+  <div class="statline muted" style="margin-top:8px"><span>Total time: <b id="totalMin" style="color:var(--acc)">0 min</b></span><span>Target: ~290 min</span></div>
+</div>
+
+<h2>This week</h2>
+<div id="plan"></div>
+
+<h2>Morning resting HR</h2>
+<div class="card">
+  <div class="rest-line">
+    <div>
+      <label for="rhrInput">Today's resting HR (bpm)</label>
+      <input type="number" inputmode="numeric" id="rhrInput" placeholder="60-70 typical">
+    </div>
+    <button onclick="addRhr()">Log</button>
+  </div>
+  <div id="rhrChart"></div>
+  <div id="rhrNote" class="muted">Log it each morning. If it's 7+ bpm above your usual, take an extra rest day.</div>
+</div>
+
+<h2>Your zones (max ≈ 178 bpm)</h2>
+<div class="zones">
+  <div class="card zone"><div class="zl">Easy (Z2)</div><div class="zv">107-125 bpm</div></div>
+  <div class="card zone"><div class="zl">Tempo (Z3)</div><div class="zv">133-151 bpm</div></div>
+  <div class="card zone"><div class="zl">Threshold (Z4)</div><div class="zv">151-160 bpm</div></div>
+  <div class="card zone"><div class="zl">VO2max (Z5)</div><div class="zv">160-169 bpm</div></div>
+</div>
+
+<footer>Progress saves automatically on this device · Add to Home Screen from your browser menu</footer>
+
+<script>
+const PLAN = [
+  { day:"Monday", icon:"🏃", title:"Easy Base Run", zone:"Easy (Z2) · 107-125", type:"work", detail:"50-60 min treadmill, conversational pace, incline 0-2%" },
+  { day:"Tuesday", icon:"🏃", title:"Steady Tempo", zone:"Tempo (Z3) · 133-151", type:"work", detail:"15 min warm-up, 20 min tempo, 20 min cool-down" },
+  { day:"Wednesday", icon:"🚴", title:"Bike Intervals", zone:"VO2 (Z5) · 160-169", type:"work", detail:"15 min warm-up, 8×1 min hard / 2 min easy, 10 min cool-down" },
+  { day:"Thursday", icon:"🚣", title:"Easy Row or Bike", zone:"Recovery · <125", type:"work", detail:"45-60 min easy effort" },
+  { day:"Friday", icon:"😌", title:"Rest", zone:null, type:"rest", detail:"Full recovery day" },
+  { day:"Saturday", icon:"🔁", title:"Long Easy Session", zone:"Easy (Z2) · 107-125", type:"work", detail:"60-75 min: 20 run + 20 bike + 20 row (or 60-75 easy)" },
+  { day:"Sunday", icon:"😌", title:"Rest or Walk", zone:null, type:"rest", detail:"Optional light walk" }
+];
+const DAYS = PLAN.map(p=>p.day);
+const TODAY = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][new Date().getDay()];
+function weekKey(off=0){ const d=new Date(); const j=new Date(d.getFullYear(),0,1);
+  const w=Math.ceil((((d-j)/864e5)+j.getDay()+1)/7)+off; return d.getFullYear()+"-W"+w; }
+function load(k,f){ try{ const r=localStorage.getItem(k); return r?JSON.parse(r):f; }catch(e){ return f; } }
+function save(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+const WK=weekKey();
+let checks=load("ft_checks_"+WK,{}), logs=load("ft_logs_"+WK,{}), rhr=load("ft_rhr",[]);
+document.getElementById("weekLabel").textContent=WK;
+document.getElementById("todayBadge").textContent=TODAY;
+
+function render(){
+  const planEl=document.getElementById("plan"); planEl.innerHTML="";
+  PLAN.forEach((p,i)=>{
+    const log=logs[p.day]||{}, done=!!checks[p.day];
+    const c=document.createElement("div");
+    c.className="card"+(p.day===TODAY?" today":"")+(done?" done":"");
+    c.innerHTML=`
+      <div class="row">
+        ${p.type==="work"?'<input type="checkbox" class="chk" '+(done?"checked":"")+' data-i="'+i+'">':'<span style="width:20px"></span>'}
+        <div style="flex:1;min-width:0">
+          <span class="title">${p.icon} ${p.day}: ${p.title}</span>${p.zone?'<span class="zt">'+p.zone+" bpm</span>":""}
+          <div class="det">${p.detail}</div>
+          ${p.type==="work"?`
+          <div class="inputs">
+            <input type="number" inputmode="numeric" placeholder="min" data-day="${p.day}" data-f="duration" value="${log.duration??""}">
+            <input type="number" inputmode="numeric" placeholder="avg HR" data-day="${p.day}" data-f="avgHr" value="${log.avgHr??""}">
+            <input type="number" inputmode="decimal" placeholder="RPE 1-10" data-day="${p.day}" data-f="rpe" value="${log.rpe??""}">
+          </div>`:""}
+        </div>
+      </div>`;
+    planEl.appendChild(c);
+  });
+  planEl.querySelectorAll(".chk").forEach(cb=>cb.addEventListener("change",e=>{
+    checks[PLAN[e.target.dataset.i].day]=e.target.checked; save("ft_checks_"+WK,checks); render();
+  }));
+  planEl.querySelectorAll("input[data-day]").forEach(inp=>inp.addEventListener("input",e=>{
+    const d=e.target.dataset.day, f=e.target.dataset.f;
+    logs[d]=logs[d]||{}; logs[d][f]=e.target.value; save("ft_logs_"+WK,logs); stats();
+  }));
+  stats(); renderRhr();
+}
+function stats(){
+  const work=PLAN.filter(p=>p.type==="work");
+  const done=work.filter(p=>checks[p.day]).length;
+  const min=Object.values(logs).reduce((s,l)=>s+(Number(l.duration)||0),0);
+  document.getElementById("doneCount").textContent=done+" / "+work.length;
+  document.getElementById("progressBar").style.width=(done/work.length*100)+"%";
+  document.getElementById("totalMin").textContent=min+" min";
+}
+function addRhr(){
+  const inp=document.getElementById("rhrInput"), v=Number(inp.value);
+  if(!v||v<30||v>120) return;
+  rhr.push({date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}),bpm:v});
+  rhr=rhr.slice(-60); save("ft_rhr",rhr); inp.value=""; renderRhr();
+}
+function renderRhr(){
+  const el=document.getElementById("rhrChart");
+  const d=rhr.slice(-14);
+  if(d.length<2){ el.innerHTML=""; return; }
+  const W=300,H=90,pad=24,min=40,max=90;
+  const x=i=>pad+i*(W-pad-6)/(d.length-1);
+  const y=b=>H-18-(b-min)/(max-min)*(H-30);
+  const pts=d.map((r,i)=>x(i)+","+y(r.bpm)).join(" ");
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
+    <line x1="${pad}" y1="${H-18}" x2="${W-6}" y2="${H-18}" stroke="#334155"/>
+    <line x1="${pad}" y1="6" x2="${pad}" y2="${H-18}" stroke="#334155"/>
+    <text x="2" y="14">${max}</text><text x="2" y="${H-16}">${min}</text>
+    <polyline points="${pts}" fill="none" stroke="#fb923c" stroke-width="2"/>
+    ${d.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r.bpm)}" r="2.5" fill="#fb923c"/>`).join("")}
+    <text x="${pad}" y="${H-4}">${d[0].date}</text>
+    <text x="${W-40}" y="${H-4}">${d[d.length-1].date}</text>
+  </svg>`;
+  document.getElementById("rhrNote").style.display="none";
+}
+render();
+</script>
+</body>
+</html>
