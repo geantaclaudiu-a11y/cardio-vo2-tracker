@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -220,6 +221,28 @@
     <div class="card"><div class="log" id="adjLog"></div></div>
   </div>
 
+  <!-- LIVE (LONGEVITY MODE) -->
+  <div id="viewLive" class="hidden">
+    <div class="card" style="border-color:rgba(52,211,153,.4)">
+      <div style="font-weight:800;font-size:.95rem">♾️ Longevity Mode</div>
+      <div class="muted" style="margin-top:4px">The evidence-based maintenance week for after your 30-day plan: mostly easy aerobic volume, one interval session for VO2max, and two short strength sessions — the combination with the largest mortality reduction in the research (~40% vs sedentary). Track this week here; it resets every Monday.</div>
+      <div class="statline" style="margin-top:12px"><span>This week</span><b id="liveCount">0 / 6</b></div>
+      <div class="bar" style="margin-top:8px"><div id="liveBar"></div></div>
+    </div>
+    <h2>Your longevity week</h2>
+    <div id="livePlan"></div>
+    <h2>Why this formula</h2>
+    <div class="card">
+      <div class="log">
+        <div><b style="color:var(--acc)">Interval 4×4</b> — the best-proven VO2max builder: 4×4 min at 90-95% max HR grew heart stroke volume and beat equal-volume moderate training (Helgerud 2007).</div>
+        <div><b style="color:var(--acc)">2×30 min strength</b> — the optimum dose: benefits peak at 30-60 min/week of muscle-strengthening; combined with aerobic it's the strongest mortality reducer in meta-analyses (BJSM 2022).</div>
+        <div><b style="color:var(--acc)">Mostly easy volume</b> — zone 2 work builds your aerobic base and is what you can sustain for decades. The 80/20 split mirrors elite endurance training.</div>
+        <div><b style="color:var(--acc)">Racquet option</b> — tennis/padel had the lowest mortality of any individual activity in an 80,306-person cohort (BJSM 2017). Social + interval bursts.</div>
+        <div><b style="color:var(--acc)">Recovery</b> — one true rest day keeps the adaptation coming. If resting HR is 7+ bpm above normal, swap a hard day for easy.</div>
+      </div>
+    </div>
+  </div>
+
   <!-- SETTINGS -->
   <div id="viewSet" class="hidden">
     <h2>Withings sync</h2>
@@ -249,6 +272,7 @@
   <button id="navHome" class="on" onclick="showTab('home')"><span class="ic">🏠</span>Home</button>
   <button id="navCal" onclick="showTab('cal')"><span class="ic">📅</span>Calendar</button>
   <button id="navProg" onclick="showTab('prog')"><span class="ic">📊</span>Progress</button>
+  <button id="navLive" onclick="showTab('live')"><span class="ic">♾️</span>Live</button>
   <button id="navSet" onclick="showTab('set')"><span class="ic">⚙️</span>Settings</button>
 </nav>
 
@@ -503,14 +527,16 @@ function weekMinutes(){
 
 // ---------- navigation ----------
 function showTab(t){
-  ["home","cal","prog","set"].forEach(v=>document.getElementById("view"+v[0].toUpperCase()+v.slice(1)).classList.toggle("hidden", v!==t));
+  ["home","cal","prog","live","set"].forEach(v=>document.getElementById("view"+v[0].toUpperCase()+v.slice(1)).classList.toggle("hidden", v!==t));
   document.getElementById("navHome").classList.toggle("on", t==="home");
   document.getElementById("navCal").classList.toggle("on", t==="cal");
   document.getElementById("navProg").classList.toggle("on", t==="prog");
+  document.getElementById("navLive").classList.toggle("on", t==="live");
   document.getElementById("navSet").classList.toggle("on", t==="set");
   if(t==="prog") renderProg();
   if(t==="cal") renderCal();
   if(t==="home") renderHome();
+  if(t==="live") renderLive();
   window.scrollTo(0,0);
 }
 function closeSheets(){
@@ -822,6 +848,78 @@ function toggleTimer(){
 window.openTimer=openTimer; window.toggleTimer=toggleTimer; window.closeSheets=closeSheets;
 window.showTab=showTab; window.addRhr=addRhr; window.exportData=exportData; window.resetPlan=resetPlan;
 window.calMove=calMove; window.openDay=openDay;
+
+// ---------- longevity mode ----------
+const LIVE_WEEK = [
+  { d:"Monday", icon:"🏃", title:"Easy Aerobic", work:true,
+    detail:"45-60 min run, bike or row at conversational pace (107-125 bpm). The volume that keeps your engine.",
+    tips:"<b>Keep it social:</b> this is the session to do with a friend or podcast. If you can't speak in full sentences, slow down — easy means easy." },
+  { d:"Tuesday", icon:"🏋️", title:"Strength A · Full Body 30 min", work:true,
+    detail:"Goblet squat 3×8 · Push-ups or bench press 3×8 · Seated row 3×10 · Plank 3×40s. 2 min rest between sets.",
+    tips:"<b>How:</b> pick a weight where the last 2 reps feel hard but clean. Machines are fine. This session covers the four fundamental patterns: squat, push, pull, brace — the minimum effective strength dose for longevity." },
+  { d:"Wednesday", icon:"🚴", title:"4×4 Intervals (VO2max)", work:true,
+    detail:"10-15 min warm-up → 4 × 4 min hard (160-169 bpm) with 3 min easy between → 10 min cool-down.",
+    tips:"<b>The gold standard:</b> aim to finish each rep at the same effort — start conservative. If you can only manage 3 reps, do 3 and build up. Retest with a Cooper test every 8 weeks to measure progress." },
+  { d:"Thursday", icon:"🚣", title:"Easy Aerobic or Racquet", work:true,
+    detail:"45 min easy row/bike, OR swap in tennis, padel or pickleball — the most longevity-friendly sports in the research.",
+    tips:"<b>Racquet swap:</b> games count fully as this session. The stop-start bursts are effectively natural intervals, and the social side adds its own benefit." },
+  { d:"Friday", icon:"🏋️", title:"Strength B · Full Body 30 min", work:true,
+    detail:"Romanian deadlift or hip hinge 3×8 · Overhead press 3×8 · Lat pulldown or pull-up 3×8 · Farmer carry 3×30s.",
+    tips:"<b>How:</b> hinge and carry patterns protect the back and grip strength — both independent longevity markers. Add a little weight most weeks; slow, steady progression beats hero sessions." },
+  { d:"Saturday", icon:"🔁", title:"Long Easy Session", work:true,
+    detail:"60-90 min easy: 20 run + 20 bike + 20 row, or one machine, or a long hike. All at 107-125 bpm.",
+    tips:"<b>Weekend anchor:</b> this is your endurance bank. Hikes with family count double — outdoors + easy volume + company." },
+  { d:"Sunday", icon:"😌", title:"Rest or Light Walk", work:false,
+    detail:"Full recovery. Optional easy walk.",
+    tips:"" }
+];
+function liveWeekKey(){ const d=new Date(); const j=new Date(d.getFullYear(),0,1);
+  const w=Math.ceil((((d-j)/864e5)+j.getDay()+1)/7); return d.getFullYear()+"-LW"+w; }
+function renderLive(){
+  const key=liveWeekKey();
+  let live=load("ft30b_live_"+key,{});
+  const planEl=document.getElementById("livePlan"); planEl.innerHTML="";
+  let done=0, total=0;
+  LIVE_WEEK.forEach(s=>{
+    if(s.work) total++;
+    const l=live[s.d]||{}, ok=!!(l.checked);
+    if(ok) done++;
+    const isToday = s.d===TODAY;
+    const c=document.createElement("div");
+    c.className="card"+(isToday?" open":"")+(ok?" done":"");
+    c.style.marginBottom="10px";
+    c.innerHTML=`
+      <div style="display:flex;gap:11px;align-items:flex-start">
+        ${s.work?`<input type="checkbox" class="chk chk-live" data-d="${s.d}" ${ok?"checked":""}>`:'<span style="width:24px"></span>'}
+        <div style="flex:1;min-width:0">
+          <span class="title">${s.icon} ${s.d}: ${s.title}</span>${isToday?'<span class="zt">Today</span>':""}
+          <div class="det">${s.detail}</div>
+          ${s.tips?`<div class="full">${s.tips}</div>`:""}
+          ${s.work?`
+          <div class="inputs">
+            <input type="number" inputmode="numeric" placeholder="min" data-d="${s.d}" data-f="duration" value="${l.duration??""}" class="live-in">
+            <input type="text" placeholder="Notes" data-d="${s.d}" data-f="note" value="${(l.note??"").replace(/"/g,"&quot;")}" class="live-in">
+          </div>`:""}
+        </div>
+      </div>`;
+    planEl.appendChild(c);
+    const chk=c.querySelector(".chk-live");
+    if(chk) chk.addEventListener("change",e=>{
+      live[s.d]=live[s.d]||{}; live[s.d].checked=e.target.checked;
+      save("ft30b_live_"+key, live);
+      toast(e.target.checked?"Nice work! 💪":"Unmarked");
+      renderLive();
+    });
+    c.querySelectorAll(".live-in").forEach(inp=>inp.addEventListener("input",e=>{
+      live[s.d]=live[s.d]||{}; live[s.d][e.target.dataset.f]=e.target.value;
+      save("ft30b_live_"+key, live);
+    }));
+    const hdr=c.querySelector(".title");
+    if(hdr) hdr.parentElement.addEventListener("click",ev=>{ if(ev.target.tagName!=="INPUT") c.classList.toggle("open"); });
+  });
+  document.getElementById("liveCount").textContent=done+" / "+total;
+  document.getElementById("liveBar").style.width=(total?done/total*100:0)+"%";
+}
 
 // ---------- render all ----------
 function renderAll(){
