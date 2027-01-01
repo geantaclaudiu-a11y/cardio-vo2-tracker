@@ -21,14 +21,14 @@
   body { background:linear-gradient(180deg,#fff4e9 0%,#edf3ff 26%,var(--bg) 62%);
         color:var(--txt); max-width:560px; margin:0 auto; min-height:100vh; padding-bottom:120px; }
   .wrap { padding:0 16px; }
-  header { padding:22px 16px 12px; display:flex; justify-content:space-between; align-items:center; }
+  header { padding:16px 16px 10px; display:flex; justify-content:space-between; align-items:center; }
   h1 { font-size:1.15rem; font-weight:800; letter-spacing:-.02em; color:#1b2230; }
   h1 em { font-style:normal; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .sub { font-size:.7rem; color:var(--mut); margin-top:2px; }
   .badge { background:var(--card); border:1px solid var(--line); color:#4a5468; font-size:.68rem; font-weight:800; padding:7px 13px; border-radius:999px; box-shadow:0 4px 14px rgba(31,41,55,.06); }
-  h2 { font-size:.68rem; text-transform:uppercase; letter-spacing:.1em; color:#9aa3b4; margin:20px 4px 10px; font-weight:800; }
+  h2 { font-size:.66rem; text-transform:uppercase; letter-spacing:.1em; color:#9aa3b4; margin:15px 4px 8px; font-weight:800; }
   .card { background:var(--card); border:1px solid var(--line);
-          border-radius:22px; padding:16px; margin-bottom:14px; box-shadow:0 10px 28px rgba(31,41,55,.07); }
+          border-radius:16px; padding:13px; margin-bottom:11px; box-shadow:0 6px 18px rgba(31,41,55,.06); }
   .statline { display:flex; justify-content:space-between; font-size:.84rem; color:#39424f; }
   .statline b { color:var(--acc); }
   .muted { font-size:.76rem; color:var(--mut); line-height:1.55; }
@@ -53,8 +53,8 @@
   .hidden { display:none; }
   /* tiles */
   .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
-  .tile { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:12px 6px; text-align:center; box-shadow:0 8px 22px rgba(31,41,55,.06); }
-  .tile .v { font-size:1.15rem; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 6px; text-align:center; box-shadow:0 5px 14px rgba(31,41,55,.05); }
+  .tile .v { font-size:1.05rem; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .tile .l { font-size:.55rem; color:var(--mut); font-weight:800; margin-top:2px; letter-spacing:.05em; }
   .bar { background:var(--track); border-radius:999px; height:10px; overflow:hidden; }
   .bar > div { background:var(--grad); height:100%; border-radius:999px; transition:width .4s; }
@@ -236,6 +236,27 @@
   .sciitem .sv { font-size:.66rem; font-weight:800; white-space:nowrap; }
   .sciitem .sv.p { color:#1da675; } .sciitem .sv.n { color:#ef5350; } .sciitem .sv.z { color:#828d9f; }
   .sciitem .se { font-size:.62rem; color:var(--mut); margin-top:3px; line-height:1.45; }
+
+  /* ---- dark theme ---- */
+  [data-theme=dark] { --bg:#0e1116; --card:#161b23; --card2:#111620; --line:#232a35; --txt:#e8ecf3; --mut:#7d8899; --track:#232a35; }
+  [data-theme=dark] body { background:linear-gradient(180deg,#231711 0%,#0d1322 26%,var(--bg) 62%); }
+  [data-theme=dark] .card, [data-theme=dark] .tile, [data-theme=dark] .badge { box-shadow:0 6px 18px rgba(0,0,0,.28); }
+  [data-theme=dark] .statline { color:#c3cbd8; }
+  [data-theme=dark] .badge { color:#aab4c6; }
+  [data-theme=dark] svg [stroke="#e5e8f0"] { stroke:#2a3342; }
+  [data-theme=dark] svg [stroke="#eef1f6"] { stroke:#2a3342; }
+  [data-theme=dark] svg [stroke="#e9ebf1"] { stroke:#2a3342; }
+  [data-theme=dark] .importbox { border-color:var(--line) !important; }
+  .themeBtn { background:var(--card); border:1px solid var(--line); border-radius:999px; width:34px; height:34px;
+              font-size:15px; display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+              box-shadow:0 4px 14px rgba(31,41,55,.06); }
+  /* streak heatmap */
+  .heat { display:flex; gap:3px; margin-top:6px; flex-wrap:wrap; }
+  .heat div { width:19px; height:19px; border-radius:5px; background:var(--track); }
+  .heat div.h1 { background:#ffd9bd; } .heat div.h2 { background:#ffb27a; }
+  .heat div.h3 { background:#ff8a4c; } .heat div.h4 { background:#f0662f; }
+  [data-theme=dark] .heat div.h1 { background:#4a3527; } [data-theme=dark] .heat div.h2 { background:#8a5334; }
+  [data-theme=dark] .heat div.h3 { background:#c96f36; } [data-theme=dark] .heat div.h4 { background:#f08947; }
 </style>
 </head>
 <body>
@@ -244,7 +265,7 @@
     <h1>Cardio <em>&</em> VO2</h1>
     <div class="sub" id="rangeLabel"></div>
   </div>
-  <span class="badge" id="todayBadge"></span>
+  <span style="display:flex;gap:8px;align-items:center"><button class="themeBtn" id="themeBtn" onclick="toggleTheme()" title="Light / dark">🌙</button><span class="badge" id="todayBadge"></span></span>
 </header>
 
 <div class="wrap">
@@ -339,6 +360,10 @@
     </div>
     <h2>Steps &amp; readiness</h2>
     <div class="card"><div id="stepsChart"></div><div id="readyChart"></div></div>
+    <h2>Heart &amp; body</h2>
+    <div class="card" id="heartCard"></div>
+    <h2>Consistency</h2>
+    <div class="card"><div id="heatCard"></div></div>
     <div class="card hidden" id="vo2Card">
       <div class="statline"><span>🏁 Estimated VO2max</span><b id="vo2Val"></b></div>
       <div class="muted" id="vo2Note" style="margin-top:6px"></div>
@@ -577,6 +602,16 @@ function addCheckin(){
   if(!any){ toast("Enter at least one value"); return; }
   upsertRhr(entry); toast("Check-in saved ✓"); renderAll();
 }
+function applyTheme(t){
+  document.documentElement.setAttribute("data-theme", t);
+  const b=document.getElementById("themeBtn"); if(b) b.textContent = t==="dark" ? "☀️" : "🌙";
+  save("ft30b_theme", t);
+}
+function toggleTheme(){ applyTheme(document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark"); }
+(function(){
+  const pref=(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "light";
+  applyTheme(load("ft30b_theme", pref));
+})();
 function readiness(){
   const last=rhr[rhr.length-1];
   if(!last) return null;
@@ -857,7 +892,7 @@ function renderWithingsCard(){
     const ago=withingsCfg.lastSync?Math.round((Date.now()-withingsCfg.lastSync)/3600000):null;
     st.innerHTML="Connected service: <b>"+withingsCfg.url+"</b><br>"+
       (ago===null?"Not synced yet.":ago<1?"Last sync: less than an hour ago.":"Last sync: ~"+ago+"h ago.")+
-      "<br>Syncs automatically on open (at most every 6 hours), or use Sync now.";
+      "<br>Service auto-syncs your data at 9:00 and 22:00; the app refreshes on open (at most every 6h) or with Sync now.";
   } else {
     st.textContent="Not connected. Deploy the free sync service (see withings/README.md in the repo), paste its URL and token, then Connect account.";
   }
@@ -1118,10 +1153,11 @@ function renderHome(){
         <circle cx="40" cy="40" r="30" fill="none" stroke="#eef1f6" stroke-width="9"/>
         <circle cx="40" cy="40" r="30" fill="none" stroke="${rd.color}" stroke-width="9" stroke-linecap="round"
           stroke-dasharray="${C}" stroke-dashoffset="${C*(1-rd.score/100)}" transform="rotate(-90 40 40)"/>
-        <text x="40" y="45" text-anchor="middle" style="fill:#202634;font-size:18px;font-weight:800">${rd.score}</text>
+        <text x="40" y="45" text-anchor="middle" style="fill:var(--txt);font-size:18px;font-weight:800">${rd.score}</text>
       </svg>
       <div><div style="font-weight:800;font-size:1rem">${rd.label}</div>
-      <div class="muted" style="margin-top:4px">Based on your latest resting HR${rhr[rhr.length-1].sleep!=null?" and last night's sleep":""}.</div></div>
+      <div class="muted" style="margin-top:4px">Based on your latest resting HR${rhr[rhr.length-1].sleep!=null?" and last night's sleep":""}.</div>
+      <div style="margin-top:6px;font-size:.8rem;font-weight:700;color:${rd.color}">${rd.score>=70?"Green light — go hard today 💪":rd.score>=50?"Moderate — technique work or Zone 2 🚴":"Rest day — walk, stretch, sleep well 🛌"}</div></div>
     </div>`;
   } else rc.innerHTML=`<div class="card"><div style="font-weight:800">Ready to start? 🚀</div>
     <div class="muted" style="margin-top:4px">Log your resting HR each morning (or import from Withings in Settings) to get a daily readiness score.</div></div>`;
@@ -1172,7 +1208,7 @@ function renderChallenge(){
       <circle cx="32" cy="32" r="26" fill="none" stroke="#eef1f6" stroke-width="8"/>
       <circle cx="32" cy="32" r="26" fill="none" stroke="${met?"#22b07d":"#ff8a4c"}" stroke-width="8" stroke-linecap="round"
         stroke-dasharray="${C}" stroke-dashoffset="${met?0:C}" transform="rotate(-90 32 32)"/>
-      <text x="32" y="39" text-anchor="middle" style="fill:#202634;font-size:${met?"20":"21"}px">${met?"✓":c.icon}</text>
+      <text x="32" y="39" text-anchor="middle" style="fill:var(--txt);font-size:${met?"20":"21"}px">${met?"✓":c.icon}</text>
     </svg>
     <div class="ctxt">
       <div class="cname">Daily challenge · ${c.name}</div>
@@ -1317,7 +1353,7 @@ function renderProg(){
       stroke-dasharray="${C}" stroke-dashoffset="${C*(1-pct)}" transform="rotate(-90 60 60)"/>
     <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#ff8a4c"/><stop offset="1" stop-color="#ffb27a"/></linearGradient></defs>
-    <text x="60" y="57" text-anchor="middle" style="fill:#202634;font-size:20px;font-weight:800">${Math.round(pct*100)}%</text>
+    <text x="60" y="57" text-anchor="middle" style="fill:var(--txt);font-size:20px;font-weight:800">${Math.round(pct*100)}%</text>
     <text x="60" y="76" text-anchor="middle" style="fill:#828d9f;font-size:9px">COMPLETE</text>`;
   const wk=weekMinutes(), W=320,H=120,pad=30, maxM=Math.max(...wk.map(w=>w.min),100);
   const bw=(W-pad-10)/5-14;
@@ -1400,6 +1436,44 @@ function renderProg(){
       ${rdy.map((r,i)=>`<circle cx="${x4(i)}" cy="${y4(r.score)}" r="2" fill="${r.score>=70?"#22b07d":r.score>=50?"#e0a014":"#ef5350"}"/>`).join("")}
     </svg><p class="muted" style="margin:4px 0 0">Daily readiness from resting HR + sleep (same math as the Today ring).</p>`;
   } else document.getElementById("readyChart").innerHTML="";
+  // Heart & body card
+  (function(){
+    const el=document.getElementById("heartCard"); if(!el) return;
+    const bps=rhr.filter(r=>r.bpm);
+    const wts=rhr.filter(r=>r.weight);
+    const peak=extras.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).find(e=>e.hr>90);
+    const hcm=Number(lng.a.heightCm)||178;
+    const w=wts.length?wts[wts.length-1].weight:null;
+    const bmi=w?(w/Math.pow(hcm/100,2)):null;
+    const prev7=bps.length>7?bps[bps.length-8].bpm:null;
+    const cur=bps.length?bps[bps.length-1].bpm:null;
+    const dRhr=(cur!=null&&prev7!=null)?(cur-prev7):null;
+    const bmiLbl=bmi?(bmi<18.5?"underweight":bmi<25?"healthy":bmi<30?"overweight":"obese"):null;
+    el.innerHTML=`
+      <div class="statline"><span>Resting HR${cur?" (latest)":""}</span><b>${cur?cur+" bpm":""}${dRhr!=null?(dRhr<=-1?" <span style=\"color:#22b07d\">▼"+(-dRhr)+" in 7d</span>":dRhr>=1?" <span style=\"color:#ef5350\">▲+"+dRhr+" in 7d</span>":""):""}</b></div>
+      <div class="statline" style="margin-top:8px"><span>BMI${bmi?" ("+bmiLbl+")":""}</span><b>${bmi?bmi.toFixed(1):"–"}</b></div>
+      <div class="statline" style="margin-top:8px"><span>Last workout peak</span><b>${peak?("HR "+peak.hr+" · "+peak.min+" min"):"–"}</b></div>
+      <div class="statline" style="margin-top:8px"><span>Weight (latest)</span><b>${w?w+" kg":"–"}</b></div>`;
+  })();
+  // Consistency heatmap
+  (function(){
+    const el=document.getElementById("heatCard"); if(!el) return;
+    let cells="";
+    let active=0;
+    for(let i=0;i<30;i++){
+      const d=dayDate(i); if(d>today) { cells+=`<div title="upcoming"></div>`; continue; }
+      const l=logs[i]||{};
+      let m=Number(l.duration)||0;
+      const key=fmt(d);
+      extras.forEach(e=>{ if(e.date===key) m+=Number(e.min)||0; });
+      if(m>0) active++;
+      const lvl=m===0?"":m<=20?"h1":m<=45?"h2":m<=75?"h3":"h4";
+      cells+=`<div class="${lvl}" title="${key}: ${m} min"></div>`;
+    }
+    const pct=Math.round(active/30*100);
+    el.innerHTML=`<div class="heat">${cells}</div>
+      <p class="muted" style="margin:8px 0 0">30-day activity map · ${active} active days (${pct}%) · darker = more minutes.</p>`;
+  })();
   const tl=logs[29];
   if(tl){ const m=/(\d{2,5})\s*m/.exec(String(tl.rpe||"")+" "+String(tl.note||""));
     if(m){ const vo2=(+m[1]-504.9)/44.73;
