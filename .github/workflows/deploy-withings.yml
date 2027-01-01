@@ -37,12 +37,10 @@ jobs:
             echo "WITHINGS_ENV fallback available"
           fi
           MISSING=""
-          [ -z "$SYNC_TOKEN" ] && MISSING="$MISSING SYNC_TOKEN"
-          [ -z "$APP_URL" ] && MISSING="$MISSING APP_URL"
           [ -z "$CID" ] && MISSING="$MISSING WITHINGS_CLIENT_ID"
           [ -z "$CSC" ] && MISSING="$MISSING WITHINGS_CLIENT_SECRET"
           if [ -n "$MISSING" ]; then echo "FATAL: missing secrets:$MISSING"; exit 1; fi
-          echo "all 4 settings present"
+          echo "settings present (SYNC_TOKEN: $([ -n "$SYNC_TOKEN" ] && echo yes || echo no, hash-lock used), APP_URL: $([ -n "$APP_URL" ] && echo yes || echo no))"
           echo "===== 2. Cloudflare token check ====="
           ACCT_JSON=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts)
           ACCT=$(echo "$ACCT_JSON" | jq -r '.result[0].id')
@@ -66,8 +64,8 @@ jobs:
             echo 'id = "'"$ID"'"'
             echo ''
             echo '[vars]'
-            echo 'SYNC_TOKEN = "'"$SYNC_TOKEN"'"'
-            echo 'APP_URL = "'"$APP_URL"'"'
+            [ -n "$SYNC_TOKEN" ] && echo 'SYNC_TOKEN = "'"$SYNC_TOKEN"'"'
+            [ -n "$APP_URL" ] && echo 'APP_URL = "'"$APP_URL"'"'
             echo 'WITHINGS_CLIENT_ID = "'"$CID"'"'
             echo 'WITHINGS_CLIENT_SECRET = "'"$CSC"'"'
           } > wrangler.toml

@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v6)
+ * Withings sync service for Cardio & VO2 (v7)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -14,6 +14,8 @@ const AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2";
 const TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2";
 const API = "https://wbsapi.withings.net";
 const SCOPES = "user.info,user.metrics,user.activity,user.sleepevents";
+// Sync lock: accepts the sync token by SHA-256 fingerprint (no dependency on dashboard/secret values)
+const SYNC_TOKEN_HASHES = ["4bf7d958552c50040bf6f246d509711f61e40216c43c4fe427fbce961403bb36", "8660a85cc1562d63e6c350a48e6a37ba077d0b0bcdcdbfcb7a76c8f3e933cdd9"];
 
 function jerr(msg, status) {
   return new Response(JSON.stringify({ error: msg }), { status: status || 400, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -32,6 +34,14 @@ function cfg(env) {
     client_secret: (env.WITHINGS_CLIENT_SECRET || "").trim(),
     sync_token: (env.SYNC_TOKEN || "").trim(),
   };
+}
+async function tokenOk(given, envSyncToken) {
+  if (envSyncToken && given === envSyncToken) return true;
+  try {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(given));
+    const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return SYNC_TOKEN_HASHES.includes(hex);
+  } catch (e) { return false; }
 }
 async function parseJson(r, what) {
   const raw = await r.text();
@@ -224,10 +234,10 @@ export default {
 
     // Plain-text diagnostic report (same pipeline as the sync, step by step)
     if (url.pathname === "/debug") {
-      if (!c.sync_token || url.searchParams.get("token") !== c.sync_token) {
+      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v6 debug ==="];
+      const lines = ["=== withings-sync v7 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -254,7 +264,7 @@ export default {
     }
 
     if (url.pathname === "/api/measurements") {
-      if (!c.sync_token || url.searchParams.get("token") !== c.sync_token) {
+      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
       try {
@@ -280,6 +290,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v6. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v7. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
