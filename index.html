@@ -92,6 +92,7 @@
   .ex { background:#0d1628; border:1px solid var(--line); border-radius:12px; padding:8px; text-align:center; }
   .exn { font-size:.66rem; font-weight:800; margin-top:4px; }
   .exs2 { font-size:.58rem; color:var(--mut); }
+  .exh { font-size:.6rem; color:var(--mut); line-height:1.5; margin-top:6px; text-align:left; }
   .ex svg .ag { transform-box: view-box; animation-duration:2.4s; animation-iteration-count:infinite; animation-timing-function:ease-in-out; }
   .ag-legpress { transform-origin:72px 62px; animation-name:kLegpress; }
   .ag-chest { transform-origin:106px 54px; animation-name:kChest; }
@@ -1017,7 +1018,7 @@ const LIVE_WEEK = [
     detail:"45-60 min run, bike or row at conversational pace (107-125 bpm). The volume that keeps your engine.",
     tips:"<b>Keep it social:</b> this is the session to do with a friend or podcast. If you can't speak in full sentences, slow down — easy means easy." },
   { d:"Tuesday", icon:"🏋️", title:"Strength A · Full Body 30 min", work:true,
-    exs:[{k:"legpress",n:"Leg Press (machine)",s:"3×10"},{k:"chest",n:"Chest Press (machine)",s:"3×8"},{k:"row",n:"Seated Cable Row (machine)",s:"3×10"},{k:"plank",n:"Plank (bodyweight)",s:"3×40s"}],
+    exs:[{k:"legpress",n:"Leg Press (machine)",s:"3×10",how:"Sit fully back against the pad, feet shoulder-width on the platform. Lower until knees reach about 90°, then press through your whole foot until legs are nearly straight — never snap the knees locked. Keep your lower back glued to the pad."},{k:"chest",n:"Chest Press (machine)",s:"3×8",how:"Set the seat so the handles line up with mid-chest. Press out until arms are almost straight, briefly squeeze the chest, then return slowly until your elbows are just past chest level. Keep shoulder blades back against the pad — no shrugging."},{k:"row",n:"Seated Cable Row (machine)",s:"3×10",how:"Sit tall with chest up, feet on the plates. Start with arms fully extended, then drive your elbows back past your torso and squeeze your shoulder blades. Handle comes to the lower stomach, not the chest. Torso stays nearly still — no leaning back to cheat."},{k:"plank",n:"Plank (bodyweight)",s:"3×40s",how:"Elbows directly under shoulders, forearms flat. Make one straight line head-to-heels: squeeze glutes, brace abs, don't let hips sag or pike up. Keep breathing. If form breaks before 40s, stop, rest, and repeat shorter holds."}],
     detail:"Leg press · chest press · seated cable row · plank. 2 min rest between sets.",
     tips:"<b>How:</b> pick a weight where the last 2 reps feel hard but clean. Machines are fine. This session covers the four fundamental patterns: squat, push, pull, brace — the minimum effective strength dose for longevity." },
   { d:"Wednesday", icon:"🚴", title:"4×4 Intervals (VO2max)", work:true,
@@ -1027,7 +1028,7 @@ const LIVE_WEEK = [
     detail:"45 min easy row/bike, OR swap in tennis, padel or pickleball — the most longevity-friendly sports in the research.",
     tips:"<b>Racquet swap:</b> games count fully as this session. The stop-start bursts are effectively natural intervals, and the social side adds its own benefit." },
   { d:"Friday", icon:"🏋️", title:"Strength B · Full Body 30 min", work:true,
-    exs:[{k:"rdl",n:"DB Romanian Deadlift",s:"3×8"},{k:"ohp",n:"Seated DB Shoulder Press",s:"3×8"},{k:"pulldown",n:"Lat Pulldown (machine)",s:"3×8"},{k:"carry",n:"DB Farmer Carry",s:"3×30s"}],
+    exs:[{k:"rdl",n:"DB Romanian Deadlift",s:"3×8",how:"Stand tall, dumbbells against your thighs, knees slightly soft. Push your hips back and slide the weights down your legs with a completely flat back and proud chest. Stop at mid-shin, then drive the hips forward to stand tall. The hips do the hinge — the back never rounds."},{k:"ohp",n:"Seated DB Shoulder Press",s:"3×8",how:"Sit tall against the backrest, dumbbells at shoulder height, palms facing forward. Press up until arms are nearly straight over your ears, then lower until elbows reach about 90°. Keep the core braced so your ribs don't flare — don't arch back."},{k:"pulldown",n:"Lat Pulldown (machine)",s:"3×8",how:"Grip the bar wide, thighs locked under the pad. Lean back just slightly (10-15°), pull the bar to your upper chest while driving elbows down and back. Squeeze the lats at the bottom, let the bar rise slowly. No swinging or dropping the body."},{k:"carry",n:"DB Farmer Carry",s:"3×30s",how:"Stand tall with one dumbbell in each hand, arms hanging straight, shoulders back. Walk with short quick steps, core tight — no leaning to either side and no shrugging. Pick a weight you can carry 30s without your posture sagging."}],
     detail:"DB Romanian deadlift · seated DB shoulder press · lat pulldown · DB farmer carry. 2 min rest between sets.",
     tips:"<b>How:</b> hinge and carry patterns protect the back and grip strength — both independent longevity markers. Add a little weight most weeks; slow, steady progression beats hero sessions." },
   { d:"Saturday", icon:"🔁", title:"Long Easy Session", work:true,
@@ -1058,7 +1059,7 @@ function renderLive(){
         <div style="flex:1;min-width:0">
           <span class="title">${s.icon} ${s.d}: ${s.title}</span>${isToday?'<span class="zt">Today</span>':""}
           <div class="det">${s.detail}</div>
-          ${s.exs?`<div class="exgrid">${s.exs.map(e=>`<div class="ex">${EX_IMGS[e.k]?`<img src="${EX_IMGS[e.k]}" alt="${e.n}" style="width:100%;height:auto;display:block;border-radius:8px">`:EX_SVGS[e.k]}<div class="exn">${e.n}</div><div class="exs2">${e.s} · 2 min rest</div></div>`).join("")}</div>`:""}
+          ${s.exs?`<div class="exgrid">${s.exs.map(e=>`<div class="ex">${EX_IMGS[e.k]?`<img src="${EX_IMGS[e.k]}" alt="${e.n}" style="width:100%;height:auto;display:block;border-radius:8px">`:EX_SVGS[e.k]}<div class="exn">${e.n}</div><div class="exs2">${e.s} · 2 min rest</div>${e.how?`<div class="exh">${e.how}</div>`:""}</div>`).join("")}</div>`:""}
           ${s.tips?`<div class="full">${s.tips}</div>`:""}
           ${s.work?`
           <div class="inputs">
