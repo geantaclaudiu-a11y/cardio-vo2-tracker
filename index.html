@@ -29,6 +29,13 @@
   .wk { font-size:.85rem; font-weight:700; margin:16px 0 8px; display:flex; justify-content:space-between; align-items:baseline; }
   .wk span { font-size:.62rem; color:var(--mut); font-weight:600; }
   .card.past { opacity:.5; }
+  .hdr { cursor:pointer; }
+  .chev { float:right; color:var(--mut); font-size:.7rem; transition:transform .2s; }
+  .card.open .chev { transform:rotate(90deg); }
+  .card .det, .card .full, .card .inputs { display:none; }
+  .card.open .det, .card.open .full, .card.open .inputs { display:block; }
+  .full { font-size:.76rem; color:var(--txt); background:#0f172a; border-radius:8px; padding:10px; margin-top:8px; line-height:1.55; }
+  .full b { color:var(--acc); }
   .inputs { display:flex; gap:8px; margin-top:8px; }
   input[type=number], input[type=file] { background:#0f172a; border:1px solid var(--line); border-radius:8px; color:var(--txt); padding:8px; font-size:.82rem; width:100%; }
   input:focus { outline:1px solid var(--acc); }
@@ -78,7 +85,7 @@
 </div>
 
 <h2>30-day schedule</h2>
-<p class="muted" style="margin:-4px 0 10px">Tick a workout when done. Log minutes, avg HR and effort (1 easy – 10 all-out) — that's what makes your plan adapt.</p>
+<p class="muted" style="margin:-4px 0 10px">Tap a day to see the full workout description. Tick the checkbox when done and log minutes, avg HR and effort (1 easy – 10 all-out) — that's what makes your plan adapt.</p>
 <div id="plan"></div>
 
 <h2>Morning resting HR</h2>
@@ -139,6 +146,15 @@ function phase(i){ const w=Math.floor(i/7); return w<=1?{name:"Base",cls:"ph1"}:
 
 const Z_EASY="Easy (Z2) · 107-125", Z_TEMPO="Tempo (Z3) · 133-151", Z_VO2="VO2 (Z5) · 160-169", Z_REC="Recovery · <125";
 
+const TIPS = {
+  run: "<b>How to do it:</b> Start with 5 min very easy to warm up. Hold a pace where you could hold a full conversation — if you can't speak in full sentences, slow down. Finish with a 5 min easy walk. This session grows your aerobic engine; going harder actually slows that down.",
+  rec: "<b>Recovery session:</b> Deliberately easy — you should finish feeling better than when you started. This is where your body absorbs the hard work. If you feel tired, keep it short rather than skipping it.",
+  tempo: "<b>How to do it:</b> Warm up 15 min easy, then raise the effort to 'comfortably hard': you could speak, but only short sentences (133-151 bpm). Hold it steady — don't surge on hills. Cool down 15 min easy. If your legs are heavy, cut the tempo block short; easy time still counts.",
+  intervals: "<b>How to do it:</b> Warm up 15 min easy. Each rep: go hard for the interval (160-169 bpm — breathing hard, no talking), then drop to easy spinning until the next. Start the first 2 reps slightly conservative so the last 2 are the hardest, not the first. Cool down 10 min. This is your key VO2max builder — quality beats quantity.",
+  long: "<b>How to do it:</b> Split it across machines (20 run + 20 bike + 20 row) or do it all on one. Keep it truly easy the whole way — you should finish feeling like you could keep chatting for another hour. Sip water throughout; eat a normal meal within an hour after.",
+  test: "<b>Cooper test:</b> Warm up 10 min easy, then cover the maximum distance you can in exactly 12 minutes (track, treadmill or a measured route). Enter 12 in the minutes field and your distance in the RPE field, e.g. '2400m'. Rough guide: 2000m ≈ VO2 38, 2400m ≈ 46, 2800m ≈ 54."
+};
+
 function templateFor(i){
   const p = phase(i);
   const ph = ["Base","Build","Peak & Test"].indexOf(p.name);
@@ -146,13 +162,14 @@ function templateFor(i){
   if (dow===1) return { icon:"🏃", title:"Easy Base Run", zone:Z_EASY, work:"run", detail:(50+ph*10)+" min treadmill, conversational pace, incline 0-2%" };
   if (dow===2) return { icon:"🏃", title:"Steady Tempo", zone:Z_TEMPO, work:"tempo", detail:"15 min warm-up → "+state.tempoMin+" min tempo (133-151 bpm) → 15 min cool-down. Tempo grows as your RPE allows." };
   if (dow===3) return { icon:"🚴", title:"Bike Intervals", zone:Z_VO2, work:"intervals", detail:"15 min warm-up → "+state.reps+"×"+state.repLen+" min hard (160-169 bpm) / "+state.restMin+" min easy → 10 min cool-down" };
-  if (dow===4) return { icon:"🚣", title:"Easy Row or Bike", zone:Z_REC, work:"run", detail:(45+ph*5)+" min easy effort. Finish feeling better than you started." };
+  if (dow===4) return { icon:"🚣", title:"Easy Row or Bike", zone:Z_REC, work:"rec", detail:(45+ph*5)+" min easy effort. Finish feeling better than you started." };
   if (dow===5) return { icon:"😌", title:"Rest", zone:null, work:null, detail:"Full recovery day" };
   if (dow===6) return { icon:"🔁", title:"Long Easy Session", zone:Z_EASY, work:"long", detail:state.longMin+" min: 20 run + 20 bike + 20 row, or one machine. All easy (107-125 bpm)." };
   return { icon:"😌", title:"Rest or Walk", zone:null, work:null, detail:"Optional light walk" };
 }
 
 function planFor(i){
+  if (i===0 && !templateFor(0).work) return { icon:"🏃", title:"Kickoff: Easy Run or Bike", zone:Z_EASY, work:"run", detail:"40-50 min easy effort (treadmill or bike), conversational pace (107-125 bpm). Your 30-day journey starts here!" };
   if (i===29) return { icon:"🏁", title:"Cooper Test Day", zone:Z_VO2, work:"test", detail:"12-min max effort run (or bike). Log 12 in the min field and your distance (e.g. 2400m) in the RPE field. Retest in 8 weeks to measure VO2 gains!" };
   if (i===28) return { icon:"😌", title:"Easy Shakeout", zone:Z_REC, work:"run", detail:"30-40 min very easy. Prime for tomorrow's test." };
   if (i===27) return { icon:"🏃", title:"Easy Run", zone:Z_EASY, work:"run", detail:"40-50 min easy, conversational." };
@@ -273,13 +290,14 @@ function renderAll(){
     const missed = p.work && isPast && !doneB && !makeup.includes(i);
     const ph=phase(i);
     const c=document.createElement("div");
-    c.className="card day"+(isToday?" today":"")+(doneB?" done":"")+((isPast&&!isToday)?" past":"");
+    c.className="card day"+(isToday?" today open":"")+(doneB?" done":"")+((isPast&&!isToday)?" past":"");
     c.innerHTML=`
       <div class="row">
         ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:20px"></span>'}
         <div style="flex:1;min-width:0">
-          <span class="title">D${i+1} · ${fmt(d)}: ${p.icon} ${p.title}</span><span class="phase ${ph.cls}">${ph.name}</span>${p.zone?`<span class="zt">${p.zone} bpm</span>`:""}
+          <div class="hdr"><span class="title">D${i+1} · ${fmt(d)}: ${p.icon} ${p.title}</span><span class="phase ${ph.cls}">${ph.name}</span>${p.zone?`<span class="zt">${p.zone} bpm</span>`:""}<span class="chev">›</span></div>
           <div class="det">${p.detail}</div>
+          ${TIPS[p.work]?`<div class="full">${TIPS[p.work]}</div>`:""}
           ${missed?'<div class="miss">Missed — rescheduled to your next rest day.</div>':""}
           ${p.work?`
           <div class="inputs">
@@ -290,6 +308,7 @@ function renderAll(){
         </div>
       </div>`;
     planEl.appendChild(c);
+    c.querySelector(".hdr").addEventListener("click",()=>{ c.classList.toggle("open"); });
   }
   planEl.querySelectorAll(".chk").forEach(cb=>cb.addEventListener("change",e=>{
     const i=+e.target.dataset.i; logs[i]=logs[i]||{};
