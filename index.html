@@ -93,6 +93,23 @@
   .ex { background:#0d1628; border:1px solid var(--line); border-radius:12px; padding:8px; text-align:center; }
   .exn { font-size:.66rem; font-weight:800; margin-top:4px; }
   .exs2 { font-size:.58rem; color:var(--mut); }
+  .ex svg .ag { transform-box: view-box; animation-duration:2.4s; animation-iteration-count:infinite; animation-timing-function:ease-in-out; }
+  .ag-legpress { transform-origin:72px 62px; animation-name:kLegpress; }
+  .ag-chest { transform-origin:106px 54px; animation-name:kChest; }
+  .ag-row { animation-name:kRow; }
+  .ag-plank { animation-name:kPlank; }
+  .ag-rdl { transform-origin:80px 70px; animation-name:kRdl; }
+  .ag-ohp { transform-origin:104px 58px; animation-name:kOhp; }
+  .ag-pull { animation-name:kPull; }
+  .ag-carry { animation-name:kCarry; }
+  @keyframes kLegpress { 0%,100%{transform:rotate(30deg)} 50%{transform:rotate(0deg)} }
+  @keyframes kChest { 0%,100%{transform:rotate(28deg)} 50%{transform:rotate(0deg)} }
+  @keyframes kRow { 0%,100%{transform:translateX(0)} 50%{transform:translateX(22px)} }
+  @keyframes kPlank { 0%,100%{transform:translateY(0)} 50%{transform:translateY(2.5px)} }
+  @keyframes kRdl { 0%,100%{transform:rotate(0deg)} 50%{transform:rotate(60deg)} }
+  @keyframes kOhp { 0%,100%{transform:rotate(70deg)} 50%{transform:rotate(0deg)} }
+  @keyframes kPull { 0%,100%{transform:translateY(0)} 50%{transform:translateY(17px)} }
+  @keyframes kCarry { 0%,100%{transform:translateX(-11px)} 50%{transform:translateX(11px)} }
   .phase { display:inline-block; font-size:.6rem; padding:2px 8px; border-radius:999px; margin-left:6px; font-weight:700; }
   .ph1 { background:#1e3a5f; color:#93c5fd; } .ph2 { background:#42300f; color:#fbbf24; } .ph3 { background:#3b1d2a; color:#fb7185; }
   .det { font-size:.78rem; color:var(--mut); margin-top:8px; line-height:1.5; }
@@ -853,74 +870,78 @@ window.openTimer=openTimer; window.toggleTimer=toggleTimer; window.closeSheets=c
 window.showTab=showTab; window.addRhr=addRhr; window.exportData=exportData; window.resetPlan=resetPlan;
 window.calMove=calMove; window.openDay=openDay;
 
-// ---------- exercise diagrams ----------
+// ---------- animated exercise diagrams (looping, gif-style) ----------
 const S_FIG='stroke="#fb923c" stroke-width="3.2" stroke-linecap="round" fill="none"';
 const S_GND='stroke="#28395c" stroke-width="2"';
-const S_ARW='stroke="#fbbf24" stroke-width="2.5" fill="none" stroke-linecap="round"';
+const W='#fb923c';
 function svgWrap(inner){ return '<svg viewBox="0 0 160 120" style="width:100%;height:auto;display:block">'+inner+'</svg>'; }
 const EX_SVGS = {
-  squat: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <circle cx="80" cy="30" r="8" fill="#fb923c"/>
-    <line x1="80" y1="38" x2="80" y2="72" ${S_FIG}/>
-    <line x1="80" y1="72" x2="68" y2="108" ${S_FIG}/><line x1="80" y1="72" x2="92" y2="108" ${S_FIG}/>
-    <line x1="80" y1="46" x2="93" y2="52" ${S_FIG}/>
-    <rect x="92" y="48" width="12" height="12" rx="2" fill="#fb923c"/>
-    <path d="M62,96 Q48,100 44,108" ${S_ARW}/>
-    <path d="M44,108 L52,107 M44,108 L47,100" ${S_ARW}/>`),
-  pushup: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <circle cx="35" cy="70" r="7" fill="#fb923c"/>
-    <line x1="42" y1="73" x2="105" y2="88" ${S_FIG}/>
-    <line x1="105" y1="88" x2="118" y2="104" ${S_FIG}/>
-    <line x1="52" y1="76" x2="52" y2="106" ${S_FIG}/>
-    <path d="M68,86 L68,102" ${S_ARW}/><path d="M68,102 L63,95 M68,102 L73,95" ${S_ARW}/>`),
+  legpress: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <rect x="98" y="62" width="52" height="8" rx="2" fill="#28395c"/><rect x="146" y="30" width="8" height="40" rx="2" fill="#28395c"/>
+    <circle cx="112" cy="40" r="7" fill="${W}"/><line x1="112" y1="47" x2="112" y2="62" ${S_FIG}/>
+    <line x1="112" y1="62" x2="72" y2="62" ${S_FIG}/>
+    <g class="ag ag-legpress">
+      <line x1="72" y1="62" x2="30" y2="62" ${S_FIG}/>
+      <rect x="18" y="52" width="12" height="20" rx="2" fill="${W}"/>
+    </g>`),
+  chest: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
+    <rect x="92" y="66" width="56" height="8" rx="2" fill="#28395c"/><rect x="146" y="34" width="8" height="32" rx="2" fill="#28395c"/>
+    <circle cx="106" cy="42" r="7" fill="${W}"/><line x1="106" y1="49" x2="106" y2="66" ${S_FIG}/>
+    <g class="ag ag-chest">
+      <line x1="106" y1="54" x2="52" y2="54" ${S_FIG}/>
+      <rect x="40" y="47" width="12" height="14" rx="2" fill="${W}"/>
+    </g>`),
   row: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <rect x="85" y="84" width="48" height="7" rx="2" fill="#28395c"/>
-    <circle cx="95" cy="40" r="7" fill="#fb923c"/>
-    <line x1="95" y1="47" x2="95" y2="82" ${S_FIG}/>
-    <line x1="95" y1="84" x2="62" y2="84" ${S_FIG}/><line x1="62" y1="84" x2="62" y2="106" ${S_FIG}/>
-    <line x1="95" y1="52" x2="42" y2="52" ${S_FIG}/>
-    <circle cx="38" cy="52" r="4" fill="#fb923c"/>
-    <line x1="38" y1="52" x2="38" y2="12" ${S_GND}/><circle cx="38" cy="10" r="4" fill="#28395c"/>
-    <path d="M60,44 L84,46" ${S_ARW}/><path d="M84,46 L76,42 M84,46 L78,52" ${S_ARW}/>`),
+    <rect x="92" y="66" width="56" height="8" rx="2" fill="#28395c"/>
+    <circle cx="106" cy="42" r="7" fill="${W}"/><line x1="106" y1="49" x2="106" y2="66" ${S_FIG}/>
+    <line x1="106" y1="70" x2="72" y2="70" ${S_FIG}/><line x1="72" y1="70" x2="72" y2="106" ${S_FIG}/>
+    <circle cx="26" cy="14" r="5" fill="#28395c"/><line x1="26" y1="14" x2="26" y2="34" ${S_GND}/>
+    <g class="ag ag-row">
+      <line x1="106" y1="54" x2="46" y2="50" ${S_FIG}/>
+      <circle cx="42" cy="50" r="4" fill="${W}"/>
+    </g>`),
   plank: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <circle cx="40" cy="78" r="7" fill="#fb923c"/>
-    <line x1="47" y1="81" x2="120" y2="68" ${S_FIG}/>
-    <line x1="120" y1="68" x2="134" y2="82" ${S_FIG}/>
-    <line x1="50" y1="84" x2="50" y2="106" ${S_FIG}/>
-    <line x1="50" y1="106" x2="70" y2="106" ${S_FIG}/>
-    <path d="M88,86 A16,16 0 1 1 103,98" ${S_ARW}/>`),
+    <g class="ag ag-plank">
+      <circle cx="40" cy="78" r="7" fill="${W}"/>
+      <line x1="47" y1="81" x2="120" y2="68" ${S_FIG}/>
+      <line x1="120" y1="68" x2="134" y2="82" ${S_FIG}/>
+      <line x1="50" y1="84" x2="50" y2="106" ${S_FIG}/><line x1="50" y1="106" x2="68" y2="106" ${S_FIG}/>
+    </g>`),
   rdl: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <circle cx="80" cy="28" r="8" fill="#fb923c"/>
-    <line x1="80" y1="36" x2="80" y2="70" ${S_FIG}/>
     <line x1="80" y1="70" x2="70" y2="108" ${S_FIG}/><line x1="80" y1="70" x2="90" y2="108" ${S_FIG}/>
-    <line x1="80" y1="46" x2="74" y2="82" ${S_FIG}/>
-    <rect x="69" y="82" width="10" height="16" rx="2" fill="#fb923c"/>
-    <path d="M94,52 Q120,60 116,92" ${S_ARW}/>
-    <path d="M116,92 L121,85 M116,92 L109,88" ${S_ARW}/>`),
+    <circle cx="80" cy="34" r="7" fill="${W}"/>
+    <g class="ag ag-rdl">
+      <line x1="80" y1="41" x2="80" y2="70" ${S_FIG}/>
+      <line x1="80" y1="48" x2="72" y2="84" ${S_FIG}/>
+      <rect x="66" y="84" width="12" height="16" rx="2" fill="${W}"/>
+    </g>`),
   ohp: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <circle cx="80" cy="40" r="8" fill="#fb923c"/>
-    <line x1="80" y1="48" x2="80" y2="76" ${S_FIG}/>
-    <line x1="80" y1="76" x2="68" y2="108" ${S_FIG}/><line x1="80" y1="76" x2="92" y2="108" ${S_FIG}/>
-    <line x1="80" y1="56" x2="66" y2="52" ${S_FIG}/><rect x="58" y="44" width="10" height="10" rx="2" fill="#fb923c"/>
-    <line x1="80" y1="56" x2="94" y2="52" ${S_FIG}/><rect x="94" y="44" width="10" height="10" rx="2" fill="#fb923c"/>
-    <path d="M80,34 L80,14" ${S_ARW}/><path d="M80,14 L74,22 M80,14 L86,22" ${S_ARW}/>`),
+    <rect x="88" y="74" width="56" height="8" rx="2" fill="#28395c"/>
+    <circle cx="104" cy="46" r="7" fill="${W}"/><line x1="104" y1="53" x2="104" y2="74" ${S_FIG}/>
+    <line x1="104" y1="78" x2="70" y2="78" ${S_FIG}/><line x1="70" y1="78" x2="70" y2="106" ${S_FIG}/>
+    <g class="ag ag-ohp">
+      <line x1="104" y1="58" x2="104" y2="20" ${S_FIG}/>
+      <rect x="96" y="10" width="16" height="10" rx="2" fill="${W}"/>
+    </g>`),
   pulldown: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <rect x="85" y="84" width="48" height="7" rx="2" fill="#28395c"/>
-    <circle cx="95" cy="38" r="7" fill="#fb923c"/>
-    <line x1="95" y1="45" x2="95" y2="82" ${S_FIG}/>
-    <line x1="95" y1="84" x2="62" y2="84" ${S_FIG}/><line x1="62" y1="84" x2="62" y2="106" ${S_FIG}/>
-    <line x1="95" y1="50" x2="72" y2="16" ${S_FIG}/><line x1="95" y1="50" x2="118" y2="16" ${S_FIG}/>
-    <line x1="60" y1="14" x2="130" y2="14" ${S_FIG}/>
-    <path d="M70,22 L80,42" ${S_ARW}/><path d="M80,42 L71,38 M80,42 L75,48" ${S_ARW}/>`),
+    <rect x="92" y="70" width="56" height="8" rx="2" fill="#28395c"/>
+    <circle cx="106" cy="48" r="7" fill="${W}"/><line x1="106" y1="55" x2="106" y2="70" ${S_FIG}/>
+    <line x1="106" y1="74" x2="72" y2="74" ${S_FIG}/><line x1="72" y1="74" x2="72" y2="106" ${S_FIG}/>
+    <g class="ag ag-pull">
+      <line x1="60" y1="14" x2="130" y2="14" ${S_FIG}/>
+      <line x1="106" y1="58" x2="66" y2="16" ${S_FIG}/><line x1="106" y1="58" x2="124" y2="16" ${S_FIG}/>
+    </g>`),
   carry: svgWrap(`<line x1="8" y1="108" x2="152" y2="108" ${S_GND}/>
-    <circle cx="70" cy="30" r="8" fill="#fb923c"/>
-    <line x1="70" y1="38" x2="70" y2="70" ${S_FIG}/>
-    <line x1="70" y1="70" x2="52" y2="108" ${S_FIG}/><line x1="70" y1="70" x2="88" y2="108" ${S_FIG}/>
-    <line x1="70" y1="46" x2="60" y2="78" ${S_FIG}/><line x1="70" y1="46" x2="80" y2="78" ${S_FIG}/>
-    <rect x="54" y="78" width="10" height="16" rx="2" fill="#fb923c"/>
-    <rect x="78" y="78" width="10" height="16" rx="2" fill="#fb923c"/>
-    <path d="M100,58 L136,58" ${S_ARW}/><path d="M136,58 L128,52 M136,58 L128,64" ${S_ARW}/>`)
+    <g class="ag ag-carry">
+      <circle cx="70" cy="30" r="8" fill="${W}"/>
+      <line x1="70" y1="38" x2="70" y2="70" ${S_FIG}/>
+      <line x1="70" y1="70" x2="52" y2="108" ${S_FIG}/><line x1="70" y1="70" x2="88" y2="108" ${S_FIG}/>
+      <line x1="70" y1="46" x2="60" y2="78" ${S_FIG}/><line x1="70" y1="46" x2="80" y2="78" ${S_FIG}/>
+      <rect x="54" y="78" width="10" height="16" rx="2" fill="${W}"/>
+      <rect x="78" y="78" width="10" height="16" rx="2" fill="${W}"/>
+    </g>`)
 };
+
 
 // ---------- longevity mode ----------
 const LIVE_WEEK = [
@@ -928,8 +949,8 @@ const LIVE_WEEK = [
     detail:"45-60 min run, bike or row at conversational pace (107-125 bpm). The volume that keeps your engine.",
     tips:"<b>Keep it social:</b> this is the session to do with a friend or podcast. If you can't speak in full sentences, slow down — easy means easy." },
   { d:"Tuesday", icon:"🏋️", title:"Strength A · Full Body 30 min", work:true,
-    exs:[{k:"squat",n:"Goblet Squat",s:"3×8"},{k:"pushup",n:"Push-up / Bench",s:"3×8"},{k:"row",n:"Seated Row",s:"3×10"},{k:"plank",n:"Plank",s:"3×40s"}],
-    detail:"Goblet squat 3×8 · Push-ups or bench press 3×8 · Seated row 3×10 · Plank 3×40s. 2 min rest between sets.",
+    exs:[{k:"legpress",n:"Leg Press (machine)",s:"3×10"},{k:"chest",n:"Chest Press (machine)",s:"3×8"},{k:"row",n:"Seated Cable Row (machine)",s:"3×10"},{k:"plank",n:"Plank (bodyweight)",s:"3×40s"}],
+    detail:"Leg press · chest press · seated cable row · plank. 2 min rest between sets.",
     tips:"<b>How:</b> pick a weight where the last 2 reps feel hard but clean. Machines are fine. This session covers the four fundamental patterns: squat, push, pull, brace — the minimum effective strength dose for longevity." },
   { d:"Wednesday", icon:"🚴", title:"4×4 Intervals (VO2max)", work:true,
     detail:"10-15 min warm-up → 4 × 4 min hard (160-169 bpm) with 3 min easy between → 10 min cool-down.",
@@ -938,8 +959,8 @@ const LIVE_WEEK = [
     detail:"45 min easy row/bike, OR swap in tennis, padel or pickleball — the most longevity-friendly sports in the research.",
     tips:"<b>Racquet swap:</b> games count fully as this session. The stop-start bursts are effectively natural intervals, and the social side adds its own benefit." },
   { d:"Friday", icon:"🏋️", title:"Strength B · Full Body 30 min", work:true,
-    exs:[{k:"rdl",n:"Romanian Deadlift",s:"3×8"},{k:"ohp",n:"Overhead Press",s:"3×8"},{k:"pulldown",n:"Lat Pulldown",s:"3×8"},{k:"carry",n:"Farmer Carry",s:"3×30s"}],
-    detail:"Romanian deadlift or hip hinge 3×8 · Overhead press 3×8 · Lat pulldown or pull-up 3×8 · Farmer carry 3×30s.",
+    exs:[{k:"rdl",n:"DB Romanian Deadlift",s:"3×8"},{k:"ohp",n:"Seated DB Shoulder Press",s:"3×8"},{k:"pulldown",n:"Lat Pulldown (machine)",s:"3×8"},{k:"carry",n:"DB Farmer Carry",s:"3×30s"}],
+    detail:"DB Romanian deadlift · seated DB shoulder press · lat pulldown · DB farmer carry. 2 min rest between sets.",
     tips:"<b>How:</b> hinge and carry patterns protect the back and grip strength — both independent longevity markers. Add a little weight most weeks; slow, steady progression beats hero sessions." },
   { d:"Saturday", icon:"🔁", title:"Long Easy Session", work:true,
     detail:"60-90 min easy: 20 run + 20 bike + 20 row, or one machine, or a long hike. All at 107-125 bpm.",
