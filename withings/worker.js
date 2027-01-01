@@ -1,7 +1,8 @@
 /**
- * Withings sync service for Cardio & VO2 (v4)
+ * Withings sync service for Cardio & VO2 (v5)
+ * - All Withings data calls via POST form-encoded (documented style)
+ * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
- * Uses the current Withings v2 OAuth endpoint (wbsapi.withings.net/v2/oauth2, action=requesttoken).
  */
 
 const CORS = {
@@ -20,6 +21,9 @@ function jerr(msg, status) {
 function jok(data) {
   return new Response(JSON.stringify(data), { headers: { ...CORS, "Content-Type": "application/json" } });
 }
+function txt(s) {
+  return new Response(s, { headers: { ...CORS, "Content-Type": "text/plain" } });
+}
 function isoDay(sec) { return new Date(sec * 1000).toISOString().slice(0, 10); }
 function ymd(d) { return d.toISOString().slice(0, 10); }
 function cfg(env) {
@@ -34,6 +38,12 @@ async function parseJson(r, what) {
   try { return JSON.parse(raw); } catch (e) {
     throw new Error(what + " returned non-JSON (HTTP " + r.status + "): " + raw.slice(0, 200));
   }
+}
+async function apiPost(path, params, what) {
+  const r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params });
+  const d = await parseJson(r, what);
+  if (d.status !== 0) throw new Error(what + " error " + d.status + ": " + JSON.stringify(d).slice(0, 250));
+  return d;
 }
 
 async function getTokens(env) {
@@ -52,7 +62,7 @@ async function getTokens(env) {
     const r = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
     const d = await parseJson(r, "Token refresh");
     const b = d.body || {};
-    if (d.status !== 0 || !b.access_token) throw new Error("Token refresh failed: " + JSON.stringify(d).slice(0, 200));
+    if (d.status !== 0 || !b.access_token) throw new Error("Token refresh failed: " + JSON.stringify(d).slice(0, 250));
     t = { ...b, expires_at: Math.floor(Date.now() / 1000) + (b.expires_in || 10800) };
     await env.WITHINGS_KV.put("tokens", JSON.stringify(t));
   }
@@ -61,16 +71,13 @@ async function getTokens(env) {
 
 // Body measurements: type 1 = weight (kg), type 11 = heart pulse (bpm)
 async function fetchMeasures(tokens, startSec) {
-  const params = new URLSearchParams({
+  const d = await apiPost("/measure", new URLSearchParams({
     action: "getmeas",
     access_token: tokens.access_token,
     meastype: "1,11",
     startdate: String(startSec),
     enddate: String(Math.floor(Date.now() / 1000)),
-  });
-  const r = await fetch(API + "/measure?" + params);
-  const d = await parseJson(r, "Measure API");
-  if (d.status !== 0) throw new Error("Withings measure API error " + d.status + ": " + JSON.stringify(d).slice(0, 150));
+  }), "Measure API");
   const weight = {}, rhr = {};
   ((d.body && d.body.measuregrps) || []).forEach((g) => {
     (g.measures || []).forEach((m) => {
@@ -89,16 +96,13 @@ async function fetchMeasures(tokens, startSec) {
 
 // Sleep: v2/sleep getsummary, asleepduration = total sleep time in seconds
 async function fetchSleep(tokens, startSec) {
-  const params = new URLSearchParams({
+  const d = await apiPost("/v2/sleep", new URLSearchParams({
     action: "getsummary",
     access_token: tokens.access_token,
     data_fields: "asleepduration,sleepingduration",
     startdate: String(startSec),
     enddate: String(Math.floor(Date.now() / 1000)),
-  });
-  const r = await fetch(API + "/v2/sleep?" + params);
-  const d = await parseJson(r, "Sleep API");
-  if (d.status !== 0) throw new Error("Withings sleep API error " + d.status + ": " + JSON.stringify(d).slice(0, 150));
+  }), "Sleep API");
   const sleep = {};
   ((d.body && d.body.series) || []).forEach((s) => {
     const data = s.data || {};
@@ -114,16 +118,13 @@ async function fetchSleep(tokens, startSec) {
 
 // Daily steps: v2/measure getactivity
 async function fetchSteps(tokens, days) {
-  const params = new URLSearchParams({
+  const d = await apiPost("/v2/measure", new URLSearchParams({
     action: "getactivity",
     access_token: tokens.access_token,
     startdateymd: ymd(new Date(Date.now() - days * 86400000)),
     enddateymd: ymd(new Date()),
     data_fields: "steps",
-  });
-  const r = await fetch(API + "/v2/measure?" + params);
-  const d = await parseJson(r, "Activity API");
-  if (d.status !== 0) throw new Error("Withings activity API error " + d.status + ": " + JSON.stringify(d).slice(0, 150));
+  }), "Activity API");
   const steps = {};
   ((d.body && d.body.activities) || []).forEach((a) => {
     if (a.steps > 0) steps[a.date] = a.steps;
@@ -136,24 +137,21 @@ async function fetchWorkouts(tokens, days) {
   const out = [];
   let offset = 0, more = true, guard = 0;
   while (more && guard++ < 20) {
-    const params = new URLSearchParams({
+    const d = await apiPost("/v2/measure", new URLSearchParams({
       action: "getworkouts",
       access_token: tokens.access_token,
       startdateymd: ymd(new Date(Date.now() - days * 86400000)),
       enddateymd: ymd(new Date()),
       data_fields: "duration,calories,hr_average,steps,distance",
       offset: String(offset),
-    });
-    const r = await fetch(API + "/v2/measure?" + params);
-    const d = await parseJson(r, "Workouts API");
-    if (d.status !== 0) throw new Error("Withings workouts API error " + d.status + ": " + JSON.stringify(d).slice(0, 150));
+    }), "Workouts API");
     const b = d.body || {};
     let series = [];
     if (b.series) series = Array.isArray(b.series) ? b.series : [b.series];
     series.forEach((s) => {
       const data = s.data || {};
       out.push({
-        id: (s.date * 100000) + (data.duration || 0), // stable dedupe key
+        id: (s.date * 100000) + (data.duration || 0),
         category: s.category,
         date: s.date,
         duration: data.duration || 0,
@@ -224,6 +222,37 @@ export default {
       );
     }
 
+    // Plain-text diagnostic report (same pipeline as the sync, step by step)
+    if (url.pathname === "/debug") {
+      if (!c.sync_token || url.searchParams.get("token") !== c.sync_token) {
+        return jerr("Invalid or missing token", 401);
+      }
+      const lines = ["=== withings-sync v5 debug ==="];
+      const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
+      report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
+      if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
+      let tokens;
+      try {
+        tokens = await getTokens(env);
+        report(true, "tokens", "access_token present, expires_at " + tokens.expires_at);
+      } catch (e) {
+        return txt(lines.join("\n") + "\nFAIL tokens: " + (e.message || e));
+      }
+      const startSec = Math.floor(Date.now() / 1000) - 90 * 86400;
+      const tests = [
+        ["measure (weight+rhr)", () => fetchMeasures(tokens, startSec).then((r) => Object.keys(r.rhr).length + " rhr, " + Object.keys(r.weight).length + " weight days")],
+        ["sleep", () => fetchSleep(tokens, startSec).then((r) => Object.keys(r).length + " days")],
+        ["activity (steps)", () => fetchSteps(tokens, 7).then((r) => Object.keys(r).length + " days")],
+        ["workouts", () => fetchWorkouts(tokens, 30).then((r) => r.length + " workouts")],
+      ];
+      for (const [name, fn] of tests) {
+        try { report(true, name, await fn()); }
+        catch (e) { report(false, name, String(e.message || e).slice(0, 300)); }
+      }
+      lines.push("=== end ===");
+      return txt(lines.join("\n"));
+    }
+
     if (url.pathname === "/api/measurements") {
       if (!c.sync_token || url.searchParams.get("token") !== c.sync_token) {
         return jerr("Invalid or missing token", 401);
@@ -251,6 +280,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v4. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v5. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
