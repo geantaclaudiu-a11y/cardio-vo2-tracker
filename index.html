@@ -809,7 +809,7 @@ async function withingsSyncNow(quiet){
   try{
     const u=withingsCfg.url+"/api/measurements?days=90"+(withingsCfg.token?"&token="+encodeURIComponent(withingsCfg.token):"");
     const res=await fetch(u);
-    if(!res.ok) throw new Error("HTTP "+res.status);
+    if(!res.ok){ let msg="HTTP "+res.status; try{ const ej=await res.json(); if(ej&&ej.error) msg=ej.error; }catch(e2){} throw new Error(msg); }
     const d=await res.json();
     let n=0;
     (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
