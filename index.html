@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -6,49 +5,56 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0f172a">
-<title>Cardio & VO2 Tracker</title>
+<title>Cardio & VO2 Tracker · 30 Day</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏃</text></svg>">
 <style>
-  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#e2e8f0; --mut:#94a3b8; --acc:#fb923c; }
+  :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#e2e8f0; --mut:#94a3b8; --acc:#fb923c; --ok:#34d399; --warn:#f87171; }
   * { box-sizing:border-box; margin:0; padding:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
-  body { background:var(--bg); color:var(--txt); padding:16px 16px 40px; max-width:520px; margin:0 auto; }
-  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
-  h1 { font-size:1.25rem; }
+  body { background:var(--bg); color:var(--txt); padding:16px 16px 48px; max-width:560px; margin:0 auto; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  h1 { font-size:1.2rem; }
   .sub { font-size:.75rem; color:var(--mut); }
-  .badge { background:var(--acc); color:#fff; font-size:.75rem; font-weight:700; padding:4px 10px; border-radius:9999px; }
+  .badge { background:var(--acc); color:#fff; font-size:.72rem; font-weight:700; padding:4px 10px; border-radius:9999px; }
   .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; margin-bottom:12px; }
   .card.today { border-color:var(--acc); }
-  h2 { font-size:.75rem; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin:20px 0 8px; }
+  h2 { font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--mut); margin:20px 0 8px; }
   .row { display:flex; gap:10px; align-items:flex-start; }
   .chk { width:20px; height:20px; min-width:20px; margin-top:2px; accent-color:var(--acc); cursor:pointer; }
   .title { font-weight:600; }
   .done .title { text-decoration:line-through; color:var(--mut); }
-  .zt { font-size:.65rem; border:1px solid var(--line); color:var(--mut); border-radius:9999px; padding:2px 8px; margin-left:6px; white-space:nowrap; }
-  .det { font-size:.75rem; color:var(--mut); margin-top:4px; }
+  .zt { font-size:.62rem; border:1px solid var(--line); color:var(--mut); border-radius:9999px; padding:2px 8px; margin-left:6px; white-space:nowrap; }
+  .det { font-size:.74rem; color:var(--mut); margin-top:4px; line-height:1.45; }
+  .miss { font-size:.68rem; color:var(--warn); margin-top:4px; }
   .inputs { display:flex; gap:8px; margin-top:8px; }
-  input[type=number] { background:#0f172a; border:1px solid var(--line); border-radius:8px; color:var(--txt); padding:8px; font-size:.85rem; width:100%; }
+  input[type=number], input[type=file] { background:#0f172a; border:1px solid var(--line); border-radius:8px; color:var(--txt); padding:8px; font-size:.82rem; width:100%; }
   input:focus { outline:1px solid var(--acc); }
   .progress { background:#0f172a; border-radius:9999px; height:8px; overflow:hidden; margin-top:8px; }
   .progress > div { background:var(--acc); height:100%; border-radius:9999px; transition:width .3s; }
-  .statline { display:flex; justify-content:space-between; font-size:.85rem; }
+  .statline { display:flex; justify-content:space-between; font-size:.84rem; }
   .statline b { color:var(--acc); }
-  .muted { font-size:.8rem; color:var(--mut); }
-  button { background:var(--acc); color:#fff; border:none; border-radius:8px; padding:10px 18px; font-weight:600; font-size:.85rem; cursor:pointer; }
+  .muted { font-size:.78rem; color:var(--mut); }
+  button { background:var(--acc); color:#fff; border:none; border-radius:8px; padding:10px 16px; font-weight:600; font-size:.82rem; cursor:pointer; }
   .zones { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-  .zone .zl { font-size:.7rem; color:var(--mut); }
+  .zone .zl { font-size:.68rem; color:var(--mut); }
   .zone .zv { font-weight:700; color:var(--acc); }
-  .rest-line { display:flex; gap:8px; align-items:flex-end; margin-bottom:12px; }
-  .rest-line div:first-child { flex:1; }
-  label { font-size:.7rem; color:var(--mut); display:block; margin-bottom:4px; }
+  label { font-size:.68rem; color:var(--mut); display:block; margin-bottom:4px; }
   svg text { fill:#64748b; font-size:9px; }
-  footer { font-size:.65rem; color:var(--mut); text-align:center; margin-top:20px; }
+  footer { font-size:.65rem; color:var(--mut); text-align:center; margin-top:20px; line-height:1.6; }
+  .phase { display:inline-block; font-size:.62rem; padding:2px 8px; border-radius:9999px; margin-left:6px; }
+  .ph1 { background:#1e3a5f; color:#93c5fd; } .ph2 { background:#3f2a12; color:#fbbf24; }
+  .ph3 { background:#3b1d2a; color:#fb7185; }
+  .importbox { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .log { font-size:.7rem; color:var(--mut); margin-top:8px; line-height:1.5; }
+  .log div { border-left:2px solid var(--line); padding-left:8px; margin-bottom:4px; }
+  details { margin-top:10px; }
+  summary { font-size:.75rem; color:var(--mut); cursor:pointer; }
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>🏃 Cardio & VO2 Tracker</h1>
-    <div class="sub" id="weekLabel"></div>
+    <h1>🏃 Cardio & VO2 · 30-Day</h1>
+    <div class="sub" id="rangeLabel"></div>
   </div>
   <span class="badge" id="todayBadge"></span>
 </header>
@@ -56,23 +62,38 @@
 <div class="card">
   <div class="statline"><span>Workouts done</span><b id="doneCount"></b></div>
   <div class="progress"><div id="progressBar"></div></div>
-  <div class="statline muted" style="margin-top:8px"><span>Total time: <b id="totalMin" style="color:var(--acc)">0 min</b></span><span>Target: ~290 min</span></div>
+  <div class="statline muted" style="margin-top:8px">
+    <span>Total time: <b id="totalMin" style="color:var(--acc)">0 min</b></span>
+    <span>Target: <b id="targetMin" style="color:var(--acc)"></b></span>
+  </div>
 </div>
 
-<h2>This week</h2>
+<div class="card">
+  <div class="statline"><span>How your plan is adjusting</span></div>
+  <details><summary>Show adaptation log</summary><div class="log" id="adjLog"></div></details>
+</div>
+
+<h2>30-day schedule</h2>
 <div id="plan"></div>
 
 <h2>Morning resting HR</h2>
 <div class="card">
-  <div class="rest-line">
-    <div>
-      <label for="rhrInput">Today's resting HR (bpm)</label>
+  <div class="importbox" style="margin-bottom:10px">
+    <div style="flex:1;min-width:140px">
+      <label>Log manually (bpm)</label>
       <input type="number" inputmode="numeric" id="rhrInput" placeholder="60-70 typical">
     </div>
     <button onclick="addRhr()">Log</button>
   </div>
-  <div id="rhrChart"></div>
-  <div id="rhrNote" class="muted">Log it each morning. If it's 7+ bpm above your usual, take an extra rest day.</div>
+  <div class="importbox">
+    <div style="flex:1;min-width:200px">
+      <label>Or import Withings CSV export (resting HR, sleep, weight)</label>
+      <input type="file" id="withingsFile" accept=".csv" style="padding:6px">
+    </div>
+  </div>
+  <div class="muted" id="importMsg" style="margin-top:6px"></div>
+  <div id="rhrChart" style="margin-top:8px"></div>
+  <div id="rhrNote" class="muted" style="margin-top:6px">Log it each morning. If it's 7+ bpm above your usual, take an extra rest day.</div>
 </div>
 
 <h2>Your zones (max ≈ 178 bpm)</h2>
@@ -83,94 +104,246 @@
   <div class="card zone"><div class="zl">VO2max (Z5)</div><div class="zv">160-169 bpm</div></div>
 </div>
 
-<footer>Progress saves automatically on this device · Add to Home Screen from your browser menu</footer>
+<footer>
+  Progress saves automatically on this device<br>
+  Adaptation: RPE ≥ 8 or HR above zone → next hard session easier · RPE ≤ 4 → harder ·
+  Missed session → rescheduled to your next rest day · Withings sleep &lt; 7h → keep it easy<br>
+  Add to Home Screen from your browser menu
+</footer>
 
 <script>
-const PLAN = [
-  { day:"Monday", icon:"🏃", title:"Easy Base Run", zone:"Easy (Z2) · 107-125", type:"work", detail:"50-60 min treadmill, conversational pace, incline 0-2%" },
-  { day:"Tuesday", icon:"🏃", title:"Steady Tempo", zone:"Tempo (Z3) · 133-151", type:"work", detail:"15 min warm-up, 20 min tempo, 20 min cool-down" },
-  { day:"Wednesday", icon:"🚴", title:"Bike Intervals", zone:"VO2 (Z5) · 160-169", type:"work", detail:"15 min warm-up, 8×1 min hard / 2 min easy, 10 min cool-down" },
-  { day:"Thursday", icon:"🚣", title:"Easy Row or Bike", zone:"Recovery · <125", type:"work", detail:"45-60 min easy effort" },
-  { day:"Friday", icon:"😌", title:"Rest", zone:null, type:"rest", detail:"Full recovery day" },
-  { day:"Saturday", icon:"🔁", title:"Long Easy Session", zone:"Easy (Z2) · 107-125", type:"work", detail:"60-75 min: 20 run + 20 bike + 20 row (or 60-75 easy)" },
-  { day:"Sunday", icon:"😌", title:"Rest or Walk", zone:null, type:"rest", detail:"Optional light walk" }
-];
-const DAYS = PLAN.map(p=>p.day);
-const TODAY = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][new Date().getDay()];
-function weekKey(off=0){ const d=new Date(); const j=new Date(d.getFullYear(),0,1);
-  const w=Math.ceil((((d-j)/864e5)+j.getDay()+1)/7)+off; return d.getFullYear()+"-W"+w; }
+// ---------- state ----------
+const DAY_MS = 86400000;
+const today = new Date(); today.setHours(0,0,0,0);
+const TODAY = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"][today.getDay()];
 function load(k,f){ try{ const r=localStorage.getItem(k); return r?JSON.parse(r):f; }catch(e){ return f; } }
 function save(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
-const WK=weekKey();
-let checks=load("ft_checks_"+WK,{}), logs=load("ft_logs_"+WK,{}), rhr=load("ft_rhr",[]);
-document.getElementById("weekLabel").textContent=WK;
-document.getElementById("todayBadge").textContent=TODAY;
 
-function render(){
-  const planEl=document.getElementById("plan"); planEl.innerHTML="";
-  PLAN.forEach((p,i)=>{
-    const log=logs[p.day]||{}, done=!!checks[p.day];
-    const c=document.createElement("div");
-    c.className="card"+(p.day===TODAY?" today":"")+(done?" done":"");
-    c.innerHTML=`
-      <div class="row">
-        ${p.type==="work"?'<input type="checkbox" class="chk" '+(done?"checked":"")+' data-i="'+i+'">':'<span style="width:20px"></span>'}
-        <div style="flex:1;min-width:0">
-          <span class="title">${p.icon} ${p.day}: ${p.title}</span>${p.zone?'<span class="zt">'+p.zone+" bpm</span>":""}
-          <div class="det">${p.detail}</div>
-          ${p.type==="work"?`
-          <div class="inputs">
-            <input type="number" inputmode="numeric" placeholder="min" data-day="${p.day}" data-f="duration" value="${log.duration??""}">
-            <input type="number" inputmode="numeric" placeholder="avg HR" data-day="${p.day}" data-f="avgHr" value="${log.avgHr??""}">
-            <input type="number" inputmode="decimal" placeholder="RPE 1-10" data-day="${p.day}" data-f="rpe" value="${log.rpe??""}">
-          </div>`:""}
-        </div>
-      </div>`;
-    planEl.appendChild(c);
-  });
-  planEl.querySelectorAll(".chk").forEach(cb=>cb.addEventListener("change",e=>{
-    checks[PLAN[e.target.dataset.i].day]=e.target.checked; save("ft_checks_"+WK,checks); render();
-  }));
-  planEl.querySelectorAll("input[data-day]").forEach(inp=>inp.addEventListener("input",e=>{
-    const d=e.target.dataset.day, f=e.target.dataset.f;
-    logs[d]=logs[d]||{}; logs[d][f]=e.target.value; save("ft_logs_"+WK,logs); stats();
-  }));
-  stats(); renderRhr();
+let state = load("ft30_state", null);
+if (!state || !state.start) {
+  state = { start: today.getTime(), tempoMin:10, reps:8, repLen:1, restMin:2, longMin:60, adjLog: [] };
+  save("ft30_state", state);
 }
-function stats(){
-  const work=PLAN.filter(p=>p.type==="work");
-  const done=work.filter(p=>checks[p.day]).length;
-  const min=Object.values(logs).reduce((s,l)=>s+(Number(l.duration)||0),0);
-  document.getElementById("doneCount").textContent=done+" / "+work.length;
-  document.getElementById("progressBar").style.width=(done/work.length*100)+"%";
-  document.getElementById("totalMin").textContent=min+" min";
+let logs = load("ft30_logs", {});
+let rhr  = load("ft30_rhr", []);
+let makeup = load("ft30_makeup", []);
+
+function dayDate(i){ return new Date(state.start + i*DAY_MS); }
+function fmt(d){ return d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); }
+function phase(i){ const w=Math.floor(i/7); return w<=1?{name:"Base",cls:"ph1"}:w===2?{name:"Build",cls:"ph2"}:{name:"Peak & Test",cls:"ph3"}; }
+
+const Z_EASY="Easy (Z2) · 107-125", Z_TEMPO="Tempo (Z3) · 133-151", Z_VO2="VO2 (Z5) · 160-169", Z_REC="Recovery · <125";
+
+function templateFor(i){
+  const p = phase(i);
+  const ph = ["Base","Build","Peak & Test"].indexOf(p.name);
+  const dow = dayDate(i).getDay();
+  if (dow===1) return { icon:"🏃", title:"Easy Base Run", zone:Z_EASY, work:"run", detail:(50+ph*10)+" min treadmill, conversational pace, incline 0-2%" };
+  if (dow===2) return { icon:"🏃", title:"Steady Tempo", zone:Z_TEMPO, work:"tempo", detail:"15 min warm-up → "+state.tempoMin+" min tempo (133-151 bpm) → 15 min cool-down. Tempo grows as your RPE allows." };
+  if (dow===3) return { icon:"🚴", title:"Bike Intervals", zone:Z_VO2, work:"intervals", detail:"15 min warm-up → "+state.reps+"×"+state.repLen+" min hard (160-169 bpm) / "+state.restMin+" min easy → 10 min cool-down" };
+  if (dow===4) return { icon:"🚣", title:"Easy Row or Bike", zone:Z_REC, work:"run", detail:(45+ph*5)+" min easy effort. Finish feeling better than you started." };
+  if (dow===5) return { icon:"😌", title:"Rest", zone:null, work:null, detail:"Full recovery day" };
+  if (dow===6) return { icon:"🔁", title:"Long Easy Session", zone:Z_EASY, work:"long", detail:state.longMin+" min: 20 run + 20 bike + 20 row, or one machine. All easy (107-125 bpm)." };
+  return { icon:"😌", title:"Rest or Walk", zone:null, work:null, detail:"Optional light walk" };
+}
+
+function planFor(i){
+  if (i===29) return { icon:"🏁", title:"Cooper Test Day", zone:Z_VO2, work:"test", detail:"12-min max effort run (or bike). Log 12 in the min field and your distance (e.g. 2400m) in the RPE field. Retest in 8 weeks to measure VO2 gains!" };
+  if (i===28) return { icon:"😌", title:"Easy Shakeout", zone:Z_REC, work:"run", detail:"30-40 min very easy. Prime for tomorrow's test." };
+  if (i===27) return { icon:"🏃", title:"Easy Run", zone:Z_EASY, work:"run", detail:"40-50 min easy, conversational." };
+  const t = templateFor(i);
+  if (makeup.includes(i)) return { ...t, title:"Makeup: "+t.title, detail:t.detail+" (Rescheduled here after a missed day.)" };
+  return t;
+}
+
+// ---------- adaptation ----------
+function logAdj(msg){ state.adjLog.unshift(msg); state.adjLog=state.adjLog.slice(0,40); save("ft30_state", state); }
+function adapt(i){
+  const l = logs[i]||{}; const rpe = Number(l.rpe); const hr = Number(l.avgHr);
+  const p = planFor(i);
+  if (!l.duration || (!rpe && !hr)) return;
+  const over = (rpe && rpe>=8) || (hr && p.work==="intervals" && hr>169) || (hr && p.work==="tempo" && hr>151);
+  const under = rpe && rpe<=4;
+  if (p.work==="tempo"){
+    if (over && state.tempoMin>5){ state.tempoMin=Math.max(5,state.tempoMin-5); logAdj(fmt(dayDate(i))+": tempo too hard (RPE "+(rpe||"-")+", HR "+(hr||"-")+") → next tempo cut to "+state.tempoMin+" min."); }
+    else if (under && state.tempoMin<30){ state.tempoMin+=5; logAdj(fmt(dayDate(i))+": tempo felt easy (RPE "+rpe+") → next tempo up to "+state.tempoMin+" min."); }
+  }
+  if (p.work==="intervals"){
+    if (over && state.reps>4){ state.reps=Math.max(4,state.reps-2); logAdj(fmt(dayDate(i))+": intervals too hard (RPE "+(rpe||"-")+", HR "+(hr||"-")+") → reduced to "+state.reps+" reps."); }
+    else if (under && state.reps<14){ state.reps+=2; logAdj(fmt(dayDate(i))+": intervals felt manageable (RPE "+rpe+") → increased to "+state.reps+" reps."); }
+  }
+  if (p.work==="long"){
+    if (under && state.longMin<90){ state.longMin+=10; logAdj(fmt(dayDate(i))+": long session felt easy → future long sessions up to "+state.longMin+" min."); }
+    if (over && state.longMin>40){ state.longMin-=10; logAdj(fmt(dayDate(i))+": long session felt hard → trimmed to "+state.longMin+" min."); }
+  }
+  save("ft30_state", state);
+}
+function reschedule(){
+  for (let i=0;i<27;i++){
+    const d=dayDate(i), p=planFor(i);
+    if (d>=today || !p.work || p.work==="test") continue;
+    if (logs[i] && logs[i].duration) continue;
+    if (makeup.includes(i)) continue;
+    for (let j=i+1;j<27;j++){
+      if (!planFor(j).work && !makeup.includes(j)){
+        makeup.push(j); save("ft30_makeup", makeup);
+        logAdj("Missed "+fmt(d)+" ("+p.title+") → rescheduled to "+fmt(dayDate(j))+".");
+        break;
+      }
+    }
+  }
+}
+
+// ---------- RHR & Withings import ----------
+function upsertRhr(entry){
+  const ix=rhr.findIndex(r=>r.date===entry.date);
+  if(ix>=0) rhr[ix]={...rhr[ix],...entry}; else rhr.push(entry);
+  rhr.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  rhr=rhr.slice(-90); save("ft30_rhr",rhr);
 }
 function addRhr(){
   const inp=document.getElementById("rhrInput"), v=Number(inp.value);
   if(!v||v<30||v>120) return;
-  rhr.push({date:new Date().toLocaleDateString("en-US",{month:"short",day:"numeric"}),bpm:v});
-  rhr=rhr.slice(-60); save("ft_rhr",rhr); inp.value=""; renderRhr();
+  upsertRhr({date:fmt(today), bpm:v}); inp.value=""; renderAll();
+}
+document.getElementById("withingsFile").addEventListener("change", function(){
+  const f=this.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{ try{ importCsv(rd.result); }catch(e){ document.getElementById("importMsg").textContent="Couldn't parse that file. Use a Withings CSV export (withings.com → Download my data, or app export)."; } };
+  rd.readAsText(f);
+});
+function importCsv(text){
+  const lines=text.split(/\r?\n/).filter(l=>l.trim());
+  if(lines.length<2) throw 0;
+  const sep = lines[0].includes(";") ? ";" : ",";
+  const hdr = lines[0].split(sep).map(h=>h.toLowerCase().trim());
+  const findCol = re => hdr.findIndex(h=>re.test(h));
+  const cDate = findCol(/date/);
+  const cRest = findCol(/resting heart rate|resting hr|heart rate.*rest/);
+  const cHr   = findCol(/heart rate|pulse/);
+  const cW    = findCol(/weight|mass/);
+  const cSleep= findCol(/sleep/);
+  const hrCol = cRest>=0 ? cRest : cHr;
+  if (cDate<0 || (hrCol<0 && cW<0 && cSleep<0)){ document.getElementById("importMsg").textContent="No heart rate, weight or sleep columns found in this CSV."; return; }
+  let n=0;
+  for (let r=1;r<lines.length;r++){
+    const cells=lines[r].split(sep);
+    const dRaw=cells[cDate]; if(!dRaw) continue;
+    const d=new Date(dRaw.replace(/"/g,"")); if(isNaN(d)) continue;
+    d.setHours(0,0,0,0);
+    const e={date:fmt(d)}; let has=false;
+    if (hrCol>=0 && cells[hrCol]){ const v=parseFloat(cells[hrCol].replace(/"/g,"")); if(v>30&&v<130){ e.bpm=v; has=true; } }
+    if (cW>=0 && cells[cW]){ const v=parseFloat(cells[cW].replace(/"/g,"")); if(v>20&&v<400){ e.weight=v; has=true; } }
+    if (cSleep>=0 && cells[cSleep]){ const v=parseDur(cells[cSleep]); if(v){ e.sleep=v; has=true; } }
+    if (has){ upsertRhr(e); n++; }
+  }
+  document.getElementById("importMsg").textContent = n ? ("Imported "+n+" days from Withings.") : "No usable rows found.";
+  const last=rhr[rhr.length-1];
+  if (last && last.sleep!=null && last.sleep<420) logAdj(last.date+": only "+(last.sleep/60).toFixed(1)+"h sleep from Withings → keep today easy.");
+  renderAll();
+}
+function parseDur(s){
+  s=(s||"").replace(/"/g,"").trim();
+  if (/^\d*:\d{1,2}(:\d{1,2})?$/.test(s)){ const p=s.split(":"); const min=(+p[0])*60+(+p[1]); return (min>60&&min<=1200)?min:null; }
+  if (/^\d+(\.\d+)?$/.test(s)){ const v=parseFloat(s);
+    if (v>0&&v<=24) return v*60;
+    if (v>60&&v<=1200) return v;
+  }
+  return null;
+}
+
+// ---------- render ----------
+function renderAll(){
+  document.getElementById("rangeLabel").textContent = fmt(dayDate(0))+" – "+fmt(dayDate(29))+" (30 days)";
+  document.getElementById("todayBadge").textContent = TODAY;
+  const adjEl=document.getElementById("adjLog");
+  adjEl.innerHTML = state.adjLog.length ? state.adjLog.map(m=>"<div>"+m+"</div>").join("") : "<div>No adjustments yet. They appear here as you log workouts and Withings data.</div>";
+  const planEl=document.getElementById("plan"); planEl.innerHTML="";
+  const pastMs = today.getTime() - state.start;
+  const todayIdx = (pastMs>=0 && pastMs<30*DAY_MS) ? Math.floor(pastMs/DAY_MS) : -1;
+  for(let i=0;i<30;i++){
+    const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=!!(logs[i]&&logs[i].duration);
+    const isToday=i===todayIdx, isPast=d<today;
+    const missed = p.work && isPast && !doneB && !makeup.includes(i);
+    const ph=phase(i);
+    const c=document.createElement("div");
+    c.className="card"+(isToday?" today":"")+(doneB?" done":"");
+    c.innerHTML=`
+      <div class="row">
+        ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:20px"></span>'}
+        <div style="flex:1;min-width:0">
+          <span class="title">D${i+1} · ${fmt(d)}: ${p.icon} ${p.title}</span><span class="phase ${ph.cls}">${ph.name}</span>${p.zone?`<span class="zt">${p.zone} bpm</span>`:""}
+          <div class="det">${p.detail}</div>
+          ${missed?'<div class="miss">Missed — rescheduled to your next rest day.</div>':""}
+          ${p.work?`
+          <div class="inputs">
+            <input type="number" inputmode="numeric" placeholder="min" data-i="${i}" data-f="duration" value="${l.duration??""}">
+            <input type="number" inputmode="numeric" placeholder="avg HR" data-i="${i}" data-f="avgHr" value="${l.avgHr??""}">
+            <input type="number" inputmode="decimal" placeholder="RPE 1-10" data-i="${i}" data-f="rpe" value="${l.rpe??""}">
+          </div>`:""}
+        </div>
+      </div>`;
+    planEl.appendChild(c);
+  }
+  planEl.querySelectorAll(".chk").forEach(cb=>cb.addEventListener("change",e=>{
+    const i=+e.target.dataset.i; logs[i]=logs[i]||{};
+    logs[i].checked=e.target.checked; save("ft30_logs",logs);
+    if (logs[i].duration) adapt(i);
+    renderAll();
+  }));
+  planEl.querySelectorAll("input[data-i]").forEach(inp=>inp.addEventListener("input",e=>{
+    const i=+e.target.dataset.i, f=e.target.dataset.f;
+    logs[i]=logs[i]||{}; logs[i][f]=e.target.value; save("ft30_logs",logs);
+    if (logs[i].duration) adapt(i);
+    renderStats(); renderAdj();
+  }));
+  const last=rhr[rhr.length-1];
+  if(last&&last.bpm>=72) document.getElementById("rhrNote").innerHTML='<span style="color:var(--warn)">Latest resting HR ('+last.bpm+' bpm) is high vs your 60-70 baseline — go easy today.</span>';
+  renderStats(); renderRhr();
+}
+function renderAdj(){
+  document.getElementById("adjLog").innerHTML = state.adjLog.length ? state.adjLog.map(m=>"<div>"+m+"</div>").join("") : "";
+}
+function renderStats(){
+  let done=0,total=0,min=0;
+  for(let i=0;i<30;i++){ const p=planFor(i); if(p.work){ total++; const l=logs[i]||{}; if(l.duration){done++; min+=Number(l.duration)||0;} } }
+  document.getElementById("doneCount").textContent=done+" / "+total;
+  document.getElementById("progressBar").style.width=(total?done/total*100:0)+"%";
+  document.getElementById("totalMin").textContent=min+" min";
+  let t=0; for(let i=0;i<30;i++){ const p=planFor(i); if(!p.work) continue;
+    if(p.work==="tempo") t+=30+state.tempoMin;
+    else if(p.work==="intervals") t+=25+state.reps*(state.repLen+state.restMin);
+    else if(p.work==="long") t+=state.longMin;
+    else if(p.work==="test") t+=25;
+    else { const m=/(\d+)-(\d+) min/.exec(p.detail); t+= m?(+m[1]+ +m[2])/2:50; }
+  }
+  document.getElementById("targetMin").textContent="~"+Math.round(t)+" min";
 }
 function renderRhr(){
   const el=document.getElementById("rhrChart");
-  const d=rhr.slice(-14);
+  const cutoff=state.start-7*DAY_MS;
+  const d=rhr.filter(r=>new Date(r.date)>=cutoff).slice(-30);
   if(d.length<2){ el.innerHTML=""; return; }
-  const W=300,H=90,pad=24,min=40,max=90;
+  const W=320,H=100,pad=26;
+  const vals=d.map(r=>r.bpm); let min=Math.max(40,Math.min(...vals)-4), max=Math.min(100,Math.max(...vals)+4);
   const x=i=>pad+i*(W-pad-6)/(d.length-1);
-  const y=b=>H-18-(b-min)/(max-min)*(H-30);
+  const y=b=>H-20-(b-min)/(max-min)*(H-34);
   const pts=d.map((r,i)=>x(i)+","+y(r.bpm)).join(" ");
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
-    <line x1="${pad}" y1="${H-18}" x2="${W-6}" y2="${H-18}" stroke="#334155"/>
-    <line x1="${pad}" y1="6" x2="${pad}" y2="${H-18}" stroke="#334155"/>
-    <text x="2" y="14">${max}</text><text x="2" y="${H-16}">${min}</text>
+    <line x1="${pad}" y1="${H-20}" x2="${W-6}" y2="${H-20}" stroke="#334155"/>
+    <line x1="${pad}" y1="6" x2="${pad}" y2="${H-20}" stroke="#334155"/>
+    <text x="2" y="14">${Math.round(max)}</text><text x="2" y="${H-18}">${Math.round(min)}</text>
+    <line x1="${pad}" y1="${y(67)}" x2="${W-6}" y2="${y(67)}" stroke="#f87171" stroke-dasharray="3,3" stroke-width="1"/>
+    <text x="${W-58}" y="${y(67)-3}" fill="#f87171">67 baseline</text>
     <polyline points="${pts}" fill="none" stroke="#fb923c" stroke-width="2"/>
     ${d.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r.bpm)}" r="2.5" fill="#fb923c"/>`).join("")}
-    <text x="${pad}" y="${H-4}">${d[0].date}</text>
-    <text x="${W-40}" y="${H-4}">${d[d.length-1].date}</text>
+    <text x="${pad}" y="${H-6}">${d[0].date}</text>
+    <text x="${W-44}" y="${H-6}">${d[d.length-1].date}</text>
   </svg>`;
-  document.getElementById("rhrNote").style.display="none";
 }
-render();
+
+reschedule();
+renderAll();
 </script>
 </body>
 </html>
