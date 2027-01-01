@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -218,7 +219,8 @@ function dayDate(i){ return new Date(state.start + i*DAY_MS); }
 function fmt(d){ return d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); }
 function phase(i){ const w=Math.floor(i/7); return w<=1?{name:"Base",cls:"ph1"}:w===2?{name:"Build",cls:"ph2"}:{name:"Peak & Test",cls:"ph3"}; }
 function todayIdx(){ const p=today.getTime()-state.start; return (p>=0&&p<30*DAY_MS)?Math.floor(p/DAY_MS):-1; }
-function nextIdx(){ for(let i=0;i<30;i++){ if(dayDate(i)>=today && !((logs[i]||{}).duration)) return i; } return -1; }
+function isDone(i){ const l=logs[i]; return !!(l && l.checked); }
+function nextIdx(){ for(let i=0;i<30;i++){ if(dayDate(i)>=today && !isDone(i)) return i; } return -1; }
 
 const Z_EASY="Easy (Z2) · 107-125", Z_TEMPO="Tempo (Z3) · 133-151", Z_VO2="VO2 (Z5) · 160-169", Z_REC="Recovery · <125";
 
@@ -280,7 +282,7 @@ function reschedule(){
   for (let i=0;i<27;i++){
     const d=dayDate(i), p=planFor(i);
     if (d>=today || !p.work || p.work==="test") continue;
-    if (logs[i] && logs[i].duration) continue;
+    if (logs[i] && (logs[i].checked || logs[i].duration)) continue;
     if (makeup.includes(i)) continue;
     for (let j=i+1;j<27;j++){
       if (!planFor(j).work && !makeup.includes(j)){
@@ -381,7 +383,8 @@ function resetPlan(){
 // ---------- stats ----------
 function totals(){
   let done=0,total=0,min=0;
-  for(let i=0;i<30;i++){ const p=planFor(i); if(p.work){ total++; const l=logs[i]||{}; if(l.duration){done++; min+=Number(l.duration)||0;} } }
+  for(let i=0;i<30;i++){ const p=planFor(i); if(p.work){ total++; const l=logs[i]||{};
+    if(isDone(i)) done++; if(l.duration) min+=Number(l.duration)||0; } }
   return {done,total,min};
 }
 function streak(){
@@ -389,7 +392,7 @@ function streak(){
   for(let i=29;i>=0;i--){
     const d=dayDate(i); if(d>today) continue;
     const p=planFor(i); if(!p.work) continue;
-    if((logs[i]||{}).duration) s++;
+    if(isDone(i)) s++;
     else if(d<today) break;
   }
   return s;
@@ -444,7 +447,8 @@ function wireInputs(root){
   root.querySelectorAll(".chk").forEach(cb=>cb.addEventListener("change",e=>{
     const i=+e.target.dataset.i; logs[i]=logs[i]||{};
     logs[i].checked=e.target.checked; save("ft30b_logs",logs);
-    if (logs[i].duration){ adapt(i); toast("Nice work! 💪"); }
+    if (e.target.checked){ if (logs[i].duration) adapt(i); toast("Nice work! 💪"); }
+    else toast("Unmarked");
     renderAll();
   }));
   root.querySelectorAll("input[data-i]").forEach(inp=>inp.addEventListener("input",e=>{
@@ -458,7 +462,7 @@ function wireInputs(root){
 function renderToday(){
   const el=document.getElementById("nextCard");
   let i = nextIdx(); if(i<0) i=29;
-  const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=!!(l.duration);
+  const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=isDone(i);
   const isToday = d.getTime()===today.getTime();
   const daysAway = Math.round((d-today)/DAY_MS);
   const when = isToday ? "Today" : (daysAway===1?"Tomorrow":fmt(d));
@@ -492,7 +496,7 @@ function renderPlan(){
   const tIdx=todayIdx();
   for(let i=0;i<30;i++){
     if (i%7===0){ const h=document.createElement("div"); h.className="wk"; h.innerHTML="Week "+(i/7+1)+"<span>"+phase(i).name+" · "+fmt(dayDate(i))+" – "+fmt(dayDate(Math.min(i+6,29)))+"</span>"; planEl.appendChild(h); }
-    const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=!!(logs[i]&&logs[i].duration);
+    const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=isDone(i);
     const isToday=i===tIdx, isPast=d<today;
     const missed = p.work && isPast && !doneB && !makeup.includes(i);
     const ph=phase(i);
