@@ -805,6 +805,12 @@ function withingsForget(){
 }
 async function withingsSyncNow(quiet){
   if(!withingsCfg || !withingsCfg.url){ if(!quiet) toast("Add your sync service URL in Settings first"); return; }
+  const uEl=document.getElementById("wUrl"), tEl=document.getElementById("wToken");
+  if(uEl&&tEl&&withingsCfg){
+    const fu=(uEl.value||"").trim().replace(/\/+$/,"");
+    const ft=(tEl.value||"").trim();
+    if(fu&&(fu!==withingsCfg.url||ft!==withingsCfg.token)) withingsSaveCfg();
+  }
   if(!quiet) toast("Syncing with Withings…");
   try{
     const u=withingsCfg.url+"/api/measurements?days=90"+(withingsCfg.token?"&token="+encodeURIComponent(withingsCfg.token):"");
