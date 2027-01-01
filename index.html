@@ -5,8 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#fff4e9">
+<meta name="theme-color" content="#fff4e9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1116" media="(prefers-color-scheme: dark)">
 <title>Cardio & VO2 · 30 Day</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
@@ -17,7 +21,7 @@
     --ok:#22b07d; --warn:#ef5350; --blue:#4f9cf7; --track:#eef1f6;
   }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;
-     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; }
+     font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; letter-spacing:-.011em; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; }
   body { background:linear-gradient(180deg,#fff4e9 0%,#edf3ff 26%,var(--bg) 62%);
         color:var(--txt); max-width:560px; margin:0 auto; min-height:100vh; padding-bottom:120px; }
   .wrap { padding:0 16px; }
@@ -27,9 +31,11 @@
   .sub { font-size:.7rem; color:var(--mut); margin-top:2px; }
   .badge { background:var(--card); border:1px solid var(--line); color:#4a5468; font-size:.68rem; font-weight:800; padding:7px 13px; border-radius:999px; box-shadow:0 4px 14px rgba(31,41,55,.06); }
   h2 { font-size:.66rem; text-transform:uppercase; letter-spacing:.1em; color:#9aa3b4; margin:15px 4px 8px; font-weight:800; }
-  .card { background:var(--card); border:1px solid var(--line);
-          border-radius:16px; padding:13px; margin-bottom:11px; box-shadow:0 6px 18px rgba(31,41,55,.06); }
-  .statline { display:flex; justify-content:space-between; font-size:.84rem; color:#39424f; }
+  .card { background:var(--card); border:0 solid transparent;
+          border-radius:18px; padding:14px; margin-bottom:12px;
+          box-shadow:0 1px 2px rgba(16,24,40,.04), 0 10px 28px rgba(16,24,40,.07); }
+  .statline { display:flex; justify-content:space-between; gap:12px; font-size:.84rem; color:#39424f; }
+  .statline b { font-variant-numeric:tabular-nums; }
   .statline b { color:var(--acc); }
   .muted { font-size:.76rem; color:var(--mut); line-height:1.55; }
   label { font-size:.66rem; color:#7c8698; display:block; margin-bottom:5px; font-weight:700; }
@@ -54,7 +60,7 @@
   /* tiles */
   .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
   .tile { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 6px; text-align:center; box-shadow:0 5px 14px rgba(31,41,55,.05); }
-  .tile .v { font-size:1.05rem; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tile .v { font-variant-numeric:tabular-nums; font-size:1.05rem; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
   .tile .l { font-size:.55rem; color:var(--mut); font-weight:800; margin-top:2px; letter-spacing:.05em; }
   .bar { background:var(--track); border-radius:999px; height:10px; overflow:hidden; }
   .bar > div { background:var(--grad); height:100%; border-radius:999px; transition:width .4s; }
@@ -237,6 +243,15 @@
   .sciitem .sv.p { color:#1da675; } .sciitem .sv.n { color:#ef5350; } .sciitem .sv.z { color:#828d9f; }
   .sciitem .se { font-size:.62rem; color:var(--mut); margin-top:3px; line-height:1.45; }
 
+  /* ---- smoothness ---- */
+  .card, .tile, .badge, .themeBtn, .primary, button { transition: transform .12s ease, box-shadow .18s ease, background .18s ease, opacity .18s ease; }
+  .tile:active, .primary:active, .themeBtn:active, .badge:active { transform:scale(.96); }
+  .card:active { transform:scale(.995); }
+  * { scroll-behavior:smooth; }
+  #viewHome>*, #viewProg>* { animation:rise .22s ease both; }
+  @keyframes rise { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+  @keyframes toastIn { from { transform:translateX(-50%) translateY(90px); } to { transform:translateX(-50%) translateY(0); } }
+  .toast.show { animation:toastIn .3s cubic-bezier(.2,.9,.3,1.2) both; }
   /* ---- dark theme ---- */
   [data-theme=dark] { --bg:#0e1116; --card:#161b23; --card2:#111620; --line:#232a35; --txt:#e8ecf3; --mut:#7d8899; --track:#232a35; }
   [data-theme=dark] body { background:linear-gradient(180deg,#231711 0%,#0d1322 26%,var(--bg) 62%); }
@@ -273,6 +288,7 @@
   <!-- TODAY -->
   <div id="viewHome">
     <div id="readinessCard"></div>
+    <div id="nightCard"></div>
     <div id="weekCard"></div>
     <div id="challengeCard"></div>
     <div id="nextCard"></div>
@@ -858,11 +874,12 @@ async function withingsSyncNow(quiet){
     let n=0;
     (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
     (d.sleep||[]).forEach(m=>{ const dd=fmt(new Date(m.date)); const cur=rhr.find(r=>r.date===dd);
-      const e2={date:dd, sleep:m.sleep};
+      const e2={date:dd, sleep:m.sleep, deep:m.deep||0, light:m.light||0, rem:m.rem||0, wake:m.wake||0, eff:m.eff||0, bed:m.bed||0};
       if(m.hrMin>30 && (!cur || !cur.bpm)) e2.bpm=m.hrMin;
       upsertRhr(e2); n++; });
+    (d.hrv||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), rmssd:m.rmssd}); n++; });
     (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
-    (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps}); n++; });
+    (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps, meters:m.meters||0, kcal:m.kcal||0, totKcal:m.totKcal||0, activeMin:m.activeMin||0}); n++; });
     let wLogged=0;
     let wids = load("ft30b_wids", []);
     (d.workouts||[]).forEach(w=>{
@@ -879,7 +896,8 @@ async function withingsSyncNow(quiet){
     save("ft30b_wids",wids);
     lngAutoFill();
     withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
-    if(!quiet) toast("Withings synced ✓"+(wLogged?" · "+wLogged+" workouts logged":""));
+    const part=(d.partial&&d.partial.length)?" · partial sync ("+d.partial.length+" source"+(d.partial.length>1?"s":"")+" failed)":"";
+    if(!quiet) toast("Withings synced ✓"+(wLogged?" · "+wLogged+" workouts logged":"")+part);
     renderAll();
     if(!document.getElementById("viewSet").classList.contains("hidden")) renderWithingsCard();
   }catch(e){ if(!quiet) toast("Sync failed: "+(e.message||"check the URL and token")); }
@@ -1113,6 +1131,25 @@ function wireInputs(root){
   }));
   root.querySelectorAll("[data-open]").forEach(el=>el.addEventListener("click",()=>openDay(+el.dataset.open)));
 }
+function nightCard(){
+  const t=rhrToday(); if(!t||t.sleep==null) return "";
+  const hh=v=>Math.floor(v/60)+"h "+(v%60)+"m";
+  const hasStages=(t.deep||t.light||t.rem);
+  const total=Math.max(1,(t.deep+t.light+t.rem+t.wake)||t.sleep);
+  const seg=(v,c)=>`<div style="height:10px;border-radius:5px;background:${c};width:${Math.max(2,Math.round(v/total*100))}%"></div>`;
+  return `<div class="card" style="margin-top:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div style="font-weight:800;font-size:.9rem">Last night 😴</div>
+      <div class="muted" style="font-size:.75rem">${t.eff?Math.round(t.eff)+"% efficiency":"—"}</div>
+    </div>
+    ${hasStages?`<div style="display:flex;gap:3px;margin-bottom:8px">${seg(t.deep,"#2456c4")}${seg(t.light,"#7fa4f0")}${seg(t.rem,"#9d7bf2")}${seg(t.wake,"#cdd5e2")}</div>
+    <div class="muted" style="font-size:.7rem;margin-bottom:8px"><span style="color:#2456c4">■</span> deep ${hh(t.deep||0)} &nbsp;<span style="color:#7fa4f0">■</span> light ${hh(t.light||0)} &nbsp;<span style="color:#9d7bf2">■</span> REM ${hh(t.rem||0)} &nbsp;<span style="color:#828d9f">■</span> awake ${hh(t.wake||0)}</div>`:""}
+    <div class="statline"><span>Slept</span><b>${hh(t.sleep)}</b></div>
+    ${t.bed?`<div class="statline" style="margin-top:6px"><span>In bed</span><b>${hh(t.bed)}</b></div>`:""}
+    ${t.bpm?`<div class="statline" style="margin-top:6px"><span>Sleeping HR</span><b>${t.bpm} bpm</b></div>`:""}
+    ${t.rmssd?`<div class="statline" style="margin-top:6px"><span>HRV (rmssd)</span><b>${t.rmssd} ms</b></div>`:""}
+  </div>`;
+}
 function weekRecap(){
   const byDate={}; rhr.forEach(r=>{ byDate[r.date]=r; });
   const now=Date.now();
@@ -1190,6 +1227,7 @@ function renderHome(){
   document.getElementById("tMin").textContent=t.min;
   document.getElementById("tKcal").textContent=(planKcal()+extrasKcal()).toLocaleString();
   document.getElementById("tSteps").textContent=stepsToday()?stepsToday().toLocaleString()+" 👟":"– (syncs from Withings)";
+  document.getElementById("nightCard").innerHTML=nightCard();
   document.getElementById("weekCard").innerHTML=weekRecap();
   const last=rhr[rhr.length-1];
   if(last&&last.bpm>=72) document.getElementById("rhrNote").innerHTML='<span style="color:var(--warn)">Latest resting HR ('+last.bpm+' bpm) is high vs your 60-70 baseline — go easy today.</span>';
@@ -1417,6 +1455,20 @@ function renderProg(){
         <text x="${p3+ix*(bw3+6)+bw3/2}" y="${H3-14}" text-anchor="middle" style="font-size:7px">${r.date.split(" ")[1]}</text>`; }).join("")}
     </svg><p class="muted" style="margin:4px 0 0">Daily steps from your Withings watch (green line = 8,000).</p>`;
   } else document.getElementById("stepsChart").innerHTML='<p class="muted">Sync your Withings watch to see your daily steps here.</p>';
+  // Today's watch stats (tiles above the steps chart)
+  (function(){
+    const el=document.getElementById("stepsChart"); if(!el) return;
+    const t=rhrToday();
+    if(t && t.steps){
+      const km=((t.meters||0)/1000).toFixed(1);
+      el.innerHTML=`<div class="tiles" style="grid-template-columns:repeat(4,1fr);margin-bottom:10px">
+        <div class="tile"><div class="v">${t.steps.toLocaleString()}</div><div class="l">STEPS</div></div>
+        <div class="tile"><div class="v">${km}</div><div class="l">KM</div></div>
+        <div class="tile"><div class="v">${t.kcal||0}</div><div class="l">ACTIVE KCAL</div></div>
+        <div class="tile"><div class="v">${t.activeMin||0}</div><div class="l">ACTIVE MIN</div></div>
+      </div>` + el.innerHTML;
+    }
+  })();
   // Readiness trend (last 30 days, same formula as the ring)
   const rdy=rhr.slice(-30).filter(r=>r.bpm||r.sleep!=null).map(r=>{
     let s=50;
@@ -1453,6 +1505,7 @@ function renderProg(){
       <div class="statline"><span>Resting HR${cur?" (latest)":""}</span><b>${cur?cur+" bpm":""}${dRhr!=null?(dRhr<=-1?" <span style=\"color:#22b07d\">▼"+(-dRhr)+" in 7d</span>":dRhr>=1?" <span style=\"color:#ef5350\">▲+"+dRhr+" in 7d</span>":""):""}</b></div>
       <div class="statline" style="margin-top:8px"><span>BMI${bmi?" ("+bmiLbl+")":""}</span><b>${bmi?bmi.toFixed(1):"–"}</b></div>
       <div class="statline" style="margin-top:8px"><span>Last workout peak</span><b>${peak?("HR "+peak.hr+" · "+peak.min+" min"):"–"}</b></div>
+      <div class="statline" style="margin-top:8px"><span>HRV last night</span><b>${(rhrToday()&&rhrToday().rmssd)?(rhrToday().rmssd+" ms"):"–"}</b></div>
       <div class="statline" style="margin-top:8px"><span>Weight (latest)</span><b>${w?w+" kg":"–"}</b></div>`;
   })();
   // Consistency heatmap
