@@ -6,36 +6,56 @@ on:
     paths: ["withings/worker.js", ".github/workflows/deploy-withings.yml"]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Deploy worker to Cloudflare
+      - name: Deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: |
-          set -e
-          npx --yes wrangler@3 kv namespace list > kv.json
-          cat kv.json
-          ID=$(jq -r '[.[] | select(.title | test("withings"; "i"))][0].id' kv.json)
-          if [ -z "$ID" ] || [ "$ID" = "null" ]; then
-            ID=$(jq -r '[.[] | select(.title | test("my-binding|binding"; "i"))][0].id' kv.json)
-          fi
-          if [ -z "$ID" ] || [ "$ID" = "null" ]; then
-            ID=$(jq -r '[.[]][0].id' kv.json)
-          fi
-          echo "Using KV namespace: $ID"
-          {
-            echo 'name = "withings-sync"'
-            echo 'main = "withings/worker.js"'
-            echo 'compatibility_date = "2024-09-23"'
-            echo ''
-            echo '[[kv_namespaces]]'
-            echo 'binding = "WITHINGS_KV"'
-            echo "id = "$ID""
-          } > wrangler.toml
+          exec > >(tee deploy-output.txt) 2>&1
+          set -x
+          echo "===== 1. Cloudflare token check ====="
+          ACCT_JSON=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" https://api.cloudflare.com/client/v4/accounts)
+          echo "$ACCT_JSON" | head -c 800; echo
+          ACCT=$(echo "$ACCT_JSON" | jq -r '.result[0].id')
+          echo "account_id=$ACCT"
+          test -n "$ACCT" && [ "$ACCT" != "null" ]
+          echo "===== 2. KV namespace lookup ====="
+          KV_JSON=$(curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$ACCT/storage/kv/namespaces")
+          echo "$KV_JSON" | head -c 1200; echo
+          ID=$(echo "$KV_JSON" | jq -r '[.result[] | select(.title | test("withings"; "i"))][0].id')
+          if [ -z "$ID" ] || [ "$ID" = "null" ]; then ID=$(echo "$KV_JSON" | jq -r '.result[0].id'); fi
+          echo "kv_namespace_id=$ID"
+          test -n "$ID" && [ "$ID" != "null" ]
+          echo "===== 3. wrangler config ====="
+          cat > wrangler.toml <<EOF2
+          name = "withings-sync"
+          main = "withings/worker.js"
+          compatibility_date = "2024-09-23"
+          account_id = "$ACCT"
+
+          [[kv_namespaces]]
+          binding = "WITHINGS_KV"
+          id = "$ID"
+          EOF2
+          cat wrangler.toml
+          echo "===== 4. wrangler deploy ====="
           npx --yes wrangler@3 deploy
+          echo "===== DEPLOY SUCCEEDED ====="
+      - name: Save deploy log to repo on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp deploy-output.txt .github/deploy-last-log.txt 2>/dev/null || echo "no log captured" > .github/deploy-last-log.txt
+          git add .github/deploy-last-log.txt
+          git commit -m "chore: save deploy log for diagnostics"
+          git push
