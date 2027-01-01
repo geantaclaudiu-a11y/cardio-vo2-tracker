@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v8)
+ * Withings sync service for Cardio & VO2 (v9)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -77,6 +77,39 @@ async function getTokens(env) {
     await env.WITHINGS_KV.put("tokens", JSON.stringify(t));
   }
   return t;
+}
+
+const CACHE_KEY = "cache:measurements";
+const CACHE_MAX_AGE = 11 * 3600; // seconds; crons run 4x/day
+
+async function buildPayload(env) {
+  const days = 90;
+  const startSec = Math.floor(Date.now() / 1000) - days * 86400;
+  const tokens = await getTokens(env);
+  const [meas, sleep, steps, workouts] = await Promise.all([
+    fetchMeasures(tokens, startSec),
+    fetchSleep(tokens, startSec),
+    fetchSteps(tokens, 7),
+    fetchWorkouts(tokens, 30),
+  ]);
+  return {
+    rhr: Object.entries(meas.rhr).map(([date, v]) => ({ date: date, bpm: v.v })),
+    weight: Object.entries(meas.weight).map(([date, v]) => ({ date: date, weight: v.v })),
+    sleep: Object.entries(sleep).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0 })),
+    steps: Object.entries(steps).map(([date, s]) => ({ date: date, steps: s })),
+    workouts: workouts,
+  };
+}
+
+async function cachedPayload(env) {
+  const raw = await env.WITHINGS_KV.get(CACHE_KEY);
+  if (raw) {
+    try {
+      const c = JSON.parse(raw);
+      if (c.t > Date.now() / 1000 - CACHE_MAX_AGE) return c.d;
+    } catch (e) {}
+  }
+  return null;
 }
 
 // Body measurements: type 1 = weight (kg), type 11 = heart pulse (bpm)
@@ -179,6 +212,16 @@ async function fetchWorkouts(tokens, days) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil((async () => {
+      try {
+        const d = await buildPayload(env);
+        await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d: d }));
+      } catch (e) {
+        // next cron retries; nothing to surface
+      }
+    })());
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") return new Response(null, { headers: CORS });
@@ -239,7 +282,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v8 debug ==="];
+      const lines = ["=== withings-sync v9 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -271,27 +314,16 @@ export default {
       }
       try {
         if (!env.WITHINGS_KV) return jerr("KV binding missing: add a binding named WITHINGS_KV, then Deploy", 500);
-        const days = Math.min(120, Math.max(1, parseInt(url.searchParams.get("days") || "90")));
-        const startSec = Math.floor(Date.now() / 1000) - days * 86400;
-        const tokens = await getTokens(env);
-        const [meas, sleep, steps, workouts] = await Promise.all([
-          fetchMeasures(tokens, startSec),
-          fetchSleep(tokens, startSec),
-          fetchSteps(tokens, 7),
-          fetchWorkouts(tokens, 30),
-        ]);
-        return jok({
-          rhr: Object.entries(meas.rhr).map(([date, v]) => ({ date: date, bpm: v.v })),
-          weight: Object.entries(meas.weight).map(([date, v]) => ({ date: date, weight: v.v })),
-          sleep: Object.entries(sleep).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0 })),
-          steps: Object.entries(steps).map(([date, s]) => ({ date: date, steps: s })),
-          workouts: workouts,
-        });
+        const cached = await cachedPayload(env);
+        if (cached) return jok(cached);
+        const d = await buildPayload(env);
+        await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d: d }));
+        return jok(d);
       } catch (e) {
         return jerr(e.message || "Sync failed", 500);
       }
     }
 
-    return new Response("Withings sync service v8. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v9. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
