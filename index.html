@@ -252,6 +252,7 @@
   <!-- TODAY -->
   <div id="viewHome">
     <div id="readinessCard"></div>
+    <div id="weekCard"></div>
     <div id="challengeCard"></div>
     <div id="nextCard"></div>
     <div class="tiles">
@@ -336,6 +337,8 @@
       <div id="sleepChart"></div>
       <div id="weightChart"></div>
     </div>
+    <h2>Steps &amp; readiness</h2>
+    <div class="card"><div id="stepsChart"></div><div id="readyChart"></div></div>
     <div class="card hidden" id="vo2Card">
       <div class="statline"><span>🏁 Estimated VO2max</span><b id="vo2Val"></b></div>
       <div class="muted" id="vo2Note" style="margin-top:6px"></div>
@@ -473,7 +476,7 @@ if (!state || !state.start) {
 let logs = load("ft30b_logs", {});
 let rhr  = load("ft30b_rhr", []);
 let makeup = load("ft30b_makeup", []);
-let extras = load("ft30b_extra", []);
+let extras = load("ft30b_extra", []).map(e => (e.ts>1e13 && String(e.note||"").indexOf("Withings")>-1) ? { ...e, ts: Math.floor(e.ts/100000)*1000, note: e.note.replace("Synced from Withings","Withings") } : e);
 let chal = load("ft30b_chal", {});
 let withingsCfg = load("ft30b_withings", null);
 let calCursor = new Date(dayDate(0)); calCursor.setDate(1);
@@ -819,18 +822,22 @@ async function withingsSyncNow(quiet){
     const d=await res.json();
     let n=0;
     (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
-    (d.sleep||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), sleep:m.sleep}); n++; });
+    (d.sleep||[]).forEach(m=>{ const dd=fmt(new Date(m.date)); const cur=rhr.find(r=>r.date===dd);
+      const e2={date:dd, sleep:m.sleep};
+      if(m.hrMin>30 && (!cur || !cur.bpm)) e2.bpm=m.hrMin;
+      upsertRhr(e2); n++; });
     (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
     (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps}); n++; });
     let wLogged=0;
     let wids = load("ft30b_wids", []);
     (d.workouts||[]).forEach(w=>{
-      if (wids.includes(w.id) || extras.some(e=>e.ts===w.id)) return;
+      if (wids.includes(w.id)) return;
       const min=Math.round((w.duration||0)/60);
       if (!min||min<5) return;
       const t2=EXTRA_TYPES.find(x=>x.id===(W_CATEGORIES[w.category]||"other"))||EXTRA_TYPES[0];
       const kcal=(w.calories&&w.calories>20)?Math.round(w.calories):kcalOf(min,t2.met,w.hr||0);
-      extras.push({ ts:w.id, date:fmt(new Date(w.date*1000)), type:t2.id, min, hr:w.hr||0, rpe:0, note:"⌚ Synced from Withings", kcal });
+      const hrTxt=(w.hrMin>30&&w.hr>60)?(" · HR "+w.hrMin+"–"+w.hr):((w.hr>60)?" · avg HR "+w.hr:"");
+      extras.push({ ts:w.date*1000, date:fmt(new Date(w.date*1000)), type:t2.id, min, hr:w.hr||0, rpe:0, note:"⌚ Withings"+hrTxt, kcal });
       wids.push(w.id); wLogged++;
     });
     if(wLogged) save("ft30b_extra",extras);
@@ -1071,6 +1078,36 @@ function wireInputs(root){
   }));
   root.querySelectorAll("[data-open]").forEach(el=>el.addEventListener("click",()=>openDay(+el.dataset.open)));
 }
+function weekRecap(){
+  const byDate={}; rhr.forEach(r=>{ byDate[r.date]=r; });
+  const now=Date.now();
+  const tw={steps:0,sl:0,slN:0}, lw={steps:0,sl:0,slN:0};
+  for(let i=0;i<14;i++){
+    const key=fmt(new Date(now-i*DAY_MS)); const r=byDate[key];
+    if(!r) continue;
+    const t=i<7?tw:lw;
+    if(r.steps) t.steps+=r.steps;
+    if(r.sleep!=null){ t.sl+=r.sleep; t.slN++; }
+  }
+  let twW=0,lwW=0,twM=0,lwM=0;
+  extras.forEach(e=>{ const ts=e.ts||0; if(ts>now-14*DAY_MS){ if(ts>now-7*DAY_MS){twW++;twM+=e.min||0;} else {lwW++;lwM+=e.min||0;} } });
+  if(!tw.steps && !tw.slN && !twW) return "";
+  const line=(label,a,b,fmt2)=>{
+    const cur=a!=null?a:"–", prev=b;
+    let delta="";
+    if(a!=null&&prev!=null&&prev>0){ const p=Math.round((a-prev)/prev*100);
+      delta=prev===a?" (even)":(p>0?` <span style="color:#22b07d">▲${p}%</span>`:(p<-200?"":` <span style="color:#ef5350">▼${-p}%</span>`)); }
+    return `<div class="statline"><span>${label}</span><b>${fmt2(a)}${delta}</b></div>`;
+  };
+  const kfmt=v=>v>=1000?((v/1000).toFixed(1)+"k"):v;
+  return `<div class="card" style="margin-top:12px">
+    <div style="font-weight:800;font-size:.9rem;margin-bottom:6px">This week vs last week 📊</div>
+    ${line("Steps", tw.steps, lw.steps, v=>v!=null?kfmt(v):"–")}
+    ${line("Avg sleep", tw.slN?Math.round(tw.sl/tw.slN):null, lw.slN?Math.round(lw.sl/lw.slN):null, v=>v!=null?Math.floor(v/60)+"h "+(v%60)+"m":"–")}
+    ${line("Sessions", twW, lwW, v=>v!=null?v:"–")}
+    ${line("Active min", twM, lwM, v=>v!=null?v+" min":"–")}
+  </div>`;
+}
 function renderHome(){
   const rd=readiness();
   const rc=document.getElementById("readinessCard");
@@ -1117,6 +1154,7 @@ function renderHome(){
   document.getElementById("tMin").textContent=t.min;
   document.getElementById("tKcal").textContent=(planKcal()+extrasKcal()).toLocaleString();
   document.getElementById("tSteps").textContent=stepsToday()?stepsToday().toLocaleString()+" 👟":"– (syncs from Withings)";
+  document.getElementById("weekCard").innerHTML=weekRecap();
   const last=rhr[rhr.length-1];
   if(last&&last.bpm>=72) document.getElementById("rhrNote").innerHTML='<span style="color:var(--warn)">Latest resting HR ('+last.bpm+' bpm) is high vs your 60-70 baseline — go easy today.</span>';
   renderRhr();
@@ -1330,6 +1368,38 @@ function renderProg(){
       <text x="2" y="12">${mx.toFixed(1)}</text><text x="2" y="${H2-10}">${mn.toFixed(1)}</text>
     </svg>`;
   } else document.getElementById("weightChart").innerHTML="";
+  // Steps chart (Withings watch)
+  const stp=rhr.filter(r=>r.steps!=null).slice(-30);
+  if(stp.length>=2){
+    const W3=320,H3=84,p3=8, goal=8000, maxS=Math.max(...stp.map(r=>r.steps),goal);
+    const bw3=(W3-p3*2)/stp.length-6;
+    document.getElementById("stepsChart").innerHTML=`<svg viewBox="0 0 ${W3} ${H3}" style="width:100%">
+      <line x1="${p3}" y1="${H3-26-(goal/maxS)*(H3-38)}" x2="${W3-p3}" y2="${H3-26-(goal/maxS)*(H3-38)}" stroke="#22b07d" stroke-dasharray="3,3" stroke-width="1"/>
+      <text x="${W3-56}" y="${H3-30-(goal/maxS)*(H3-38)}" fill="#22b07d" style="font-size:8px">8k goal</text>
+      ${stp.map((r,ix)=>{ const h=Math.max(3,(r.steps/maxS)*(H3-38));
+        return `<rect x="${p3+ix*(bw3+6)}" y="${H3-26-h}" width="${bw3}" height="${h}" rx="4" fill="url(#g1)" opacity="${r.steps<goal?0.45:1}"/>
+        <text x="${p3+ix*(bw3+6)+bw3/2}" y="${H3-14}" text-anchor="middle" style="font-size:7px">${r.date.split(" ")[1]}</text>`; }).join("")}
+    </svg><p class="muted" style="margin:4px 0 0">Daily steps from your Withings watch (green line = 8,000).</p>`;
+  } else document.getElementById("stepsChart").innerHTML='<p class="muted">Sync your Withings watch to see your daily steps here.</p>';
+  // Readiness trend (last 30 days, same formula as the ring)
+  const rdy=rhr.slice(-30).filter(r=>r.bpm||r.sleep!=null).map(r=>{
+    let s=50;
+    if(r.bpm) s+=Math.min(20,Math.max(-20,(67-r.bpm)*2.5));
+    if(r.sleep!=null) s+=Math.min(25,Math.max(-20,(r.sleep-420)/12));
+    return { date:r.date, score:Math.round(Math.min(95,Math.max(10,s))) };
+  });
+  if(rdy.length>=2){
+    const W4=320,H4=90,p4=26, mx4=100, mn4=10;
+    const x4=i=>p4+i*(W4-p4-6)/(rdy.length-1), y4=v=>H4-20-(v-mn4)/(mx4-mn4)*(H4-36);
+    document.getElementById("readyChart").innerHTML=`<svg viewBox="0 0 ${W4} ${H4}" style="width:100%;margin-top:12px">
+      <line x1="${p4}" y1="${H4-20}" x2="${W4-6}" y2="${H4-20}" stroke="#e5e8f0"/>
+      <line x1="${p4}" y1="${y4(70)}" x2="${W4-6}" y2="${y4(70)}" stroke="#22b07d" stroke-dasharray="3,3" stroke-width="1"/>
+      <text x="${W4-88}" y="${y4(70)-3}" fill="#22b07d" style="font-size:8px">ready to train</text>
+      <text x="2" y="14">${mx4}</text><text x="2" y="${H4-18}">${mn4}</text>
+      <polyline points="${rdy.map((r,i)=>x4(i)+","+y4(r.score)).join(" ")}" fill="none" stroke="url(#g2)" stroke-width="2.5"/>
+      ${rdy.map((r,i)=>`<circle cx="${x4(i)}" cy="${y4(r.score)}" r="2" fill="${r.score>=70?"#22b07d":r.score>=50?"#e0a014":"#ef5350"}"/>`).join("")}
+    </svg><p class="muted" style="margin:4px 0 0">Daily readiness from resting HR + sleep (same math as the Today ring).</p>`;
+  } else document.getElementById("readyChart").innerHTML="";
   const tl=logs[29];
   if(tl){ const m=/(\d{2,5})\s*m/.exec(String(tl.rpe||"")+" "+String(tl.note||""));
     if(m){ const vo2=(+m[1]-504.9)/44.73;
