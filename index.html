@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -11,77 +10,101 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏃</text></svg>">
 <style>
   :root {
-    --bg:#0b1220; --bg2:#0f172a; --card:#16213a; --card2:#1a2742;
-    --line:#2a3a5c; --txt:#eef2ff; --mut:#8b9dc3; --acc:#fb923c; --acc2:#fbbf24;
-    --grad:linear-gradient(135deg,#fb923c,#fbbf24); --ok:#34d399; --warn:#f87171; --blue:#60a5fa;
-    --r:16px;
+    --bg:#0b1220; --card:#141f38; --card2:#182744; --line:#28395c; --txt:#eef2ff; --mut:#8b9dc3;
+    --acc:#fb923c; --acc2:#fbbf24; --grad:linear-gradient(135deg,#fb923c,#fbbf24);
+    --ok:#34d399; --warn:#f87171; --blue:#60a5fa;
   }
   * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;
      font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif; }
-  body { background:radial-gradient(1200px 500px at 50% -10%,#1b2b4d 0%,var(--bg) 55%);
-        color:var(--txt); padding:0 0 92px; max-width:560px; margin:0 auto; min-height:100vh; }
+  body { background:radial-gradient(1000px 420px at 50% -8%,#1b2b4d 0%,var(--bg) 55%);
+        color:var(--txt); max-width:560px; margin:0 auto; min-height:100vh; padding-bottom:110px; }
   .wrap { padding:0 16px; }
-  /* header */
-  header { padding:22px 16px 14px; display:flex; justify-content:space-between; align-items:center; }
-  h1 { font-size:1.15rem; font-weight:800; letter-spacing:-.02em; }
+  header { padding:20px 16px 12px; display:flex; justify-content:space-between; align-items:center; }
+  h1 { font-size:1.1rem; font-weight:800; letter-spacing:-.02em; }
   h1 em { font-style:normal; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .sub { font-size:.72rem; color:var(--mut); margin-top:2px; }
-  .badge { background:var(--grad); color:#1a1005; font-size:.7rem; font-weight:800; padding:6px 12px; border-radius:999px; }
-  /* tabs */
-  .tabs { display:flex; gap:6px; background:#0d1628; border:1px solid var(--line); border-radius:14px; padding:5px; margin:6px 16px 16px; }
-  .tabs button { flex:1; border:none; background:transparent; color:var(--mut); font-weight:700; font-size:.82rem;
-                 padding:10px 0; border-radius:10px; cursor:pointer; transition:all .2s; }
-  .tabs button.on { background:var(--grad); color:#1a1005; box-shadow:0 4px 14px rgba(251,146,60,.35); }
-  /* cards */
+  .sub { font-size:.7rem; color:var(--mut); margin-top:2px; }
+  .badge { background:var(--grad); color:#1a1005; font-size:.68rem; font-weight:800; padding:6px 12px; border-radius:999px; }
+  h2 { font-size:.68rem; text-transform:uppercase; letter-spacing:.1em; color:var(--mut); margin:18px 4px 10px; font-weight:700; }
   .card { background:linear-gradient(180deg,var(--card2),var(--card)); border:1px solid var(--line);
-          border-radius:var(--r); padding:16px; margin-bottom:14px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
-  .card.today { border-color:rgba(251,146,60,.55); box-shadow:0 8px 28px rgba(251,146,60,.15); }
-  h2 { font-size:.7rem; text-transform:uppercase; letter-spacing:.1em; color:var(--mut); margin:18px 4px 10px; font-weight:700; }
+          border-radius:18px; padding:16px; margin-bottom:14px; box-shadow:0 8px 24px rgba(0,0,0,.25); }
   .statline { display:flex; justify-content:space-between; font-size:.84rem; }
   .statline b { color:var(--acc); }
-  .muted { font-size:.78rem; color:var(--mut); line-height:1.5; }
-  label { font-size:.68rem; color:var(--mut); display:block; margin-bottom:5px; font-weight:600; }
-  input[type=number], input[type=text] { background:#0d1628; border:1px solid var(--line); border-radius:10px;
-        color:var(--txt); padding:10px; font-size:.85rem; width:100%; }
+  .muted { font-size:.76rem; color:var(--mut); line-height:1.5; }
+  label { font-size:.66rem; color:var(--mut); display:block; margin-bottom:5px; font-weight:600; }
+  input[type=number], input[type=text] { background:#0d1628; border:1px solid var(--line); border-radius:12px;
+        color:var(--txt); padding:11px; font-size:.85rem; width:100%; }
   input:focus { outline:2px solid rgba(251,146,60,.6); border-color:transparent; }
-  button.primary { background:var(--grad); color:#1a1005; border:none; border-radius:12px; padding:12px 18px;
+  button.primary { background:var(--grad); color:#1a1005; border:none; border-radius:14px; padding:13px 18px;
         font-weight:800; font-size:.85rem; cursor:pointer; box-shadow:0 4px 16px rgba(251,146,60,.3); }
   button.ghost { background:transparent; color:var(--txt); border:1px solid var(--line); border-radius:12px;
-        padding:11px 16px; font-weight:600; font-size:.8rem; cursor:pointer; }
+        padding:11px 14px; font-weight:600; font-size:.78rem; cursor:pointer; }
   button.small { padding:8px 12px; font-size:.72rem; border-radius:10px; }
-  /* stat tiles */
+  /* bottom nav */
+  nav { position:fixed; bottom:0; left:0; right:0; max-width:560px; margin:0 auto; display:flex;
+        background:rgba(13,22,40,.92); backdrop-filter:blur(14px); border-top:1px solid var(--line);
+        padding:8px 8px calc(10px + env(safe-area-inset-bottom)); z-index:20; }
+  nav button { flex:1; background:none; border:none; color:var(--mut); font-size:.62rem; font-weight:700;
+        padding:6px 0 2px; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:2px; }
+  nav button .ic { font-size:1.25rem; }
+  nav button.on { color:var(--acc); }
+  .hidden { display:none; }
+  /* tiles */
   .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-  .tile { background:#0d1628; border:1px solid var(--line); border-radius:14px; padding:12px 10px; text-align:center; }
-  .tile .v { font-size:1.3rem; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .tile .l { font-size:.62rem; color:var(--mut); font-weight:600; margin-top:2px; }
-  /* ring */
-  .ringbox { display:flex; align-items:center; gap:16px; }
-  /* progress ring + bar */
-  .bar { background:#0d1628; border-radius:999px; height:10px; overflow:hidden; margin-top:10px; border:1px solid var(--line); }
+  .tile { background:#0d1628; border:1px solid var(--line); border-radius:14px; padding:12px 8px; text-align:center; }
+  .tile .v { font-size:1.25rem; font-weight:800; background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .tile .l { font-size:.58rem; color:var(--mut); font-weight:700; margin-top:2px; letter-spacing:.05em; }
+  .bar { background:#0d1628; border-radius:999px; height:10px; overflow:hidden; border:1px solid var(--line); }
   .bar > div { background:var(--grad); height:100%; border-radius:999px; transition:width .4s; }
-  /* plan */
-  .wk { font-size:.85rem; font-weight:800; margin:18px 4px 8px; display:flex; justify-content:space-between; align-items:baseline; }
-  .wk span { font-size:.62rem; color:var(--mut); font-weight:600; }
-  .row { display:flex; gap:11px; align-items:flex-start; }
-  .chk { width:22px; height:22px; min-width:22px; margin-top:3px; accent-color:var(--acc); cursor:pointer; }
-  .title { font-weight:700; font-size:.92rem; }
-  .done .title { text-decoration:line-through; color:var(--mut); }
-  .zt { font-size:.62rem; border:1px solid var(--line); color:var(--mut); border-radius:999px; padding:2px 8px; margin-left:6px; white-space:nowrap; }
+  /* calendar */
+  .calhead { display:flex; justify-content:space-between; align-items:center; padding:4px 4px 12px; }
+  .calhead .m { font-size:1.05rem; font-weight:800; }
+  .calhead button { background:none; border:1px solid var(--line); color:var(--txt); border-radius:10px;
+        width:36px; height:36px; font-size:1rem; cursor:pointer; }
+  .calhead button:disabled { opacity:.25; }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .dow { text-align:center; font-size:.6rem; color:var(--mut); font-weight:700; padding:4px 0; }
+  .cell { position:relative; aspect-ratio:1; border-radius:14px; background:#0d1628; border:1px solid var(--line);
+        display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px;
+        cursor:pointer; transition:transform .1s; }
+  .cell:active { transform:scale(.94); }
+  .cell .n { font-size:.85rem; font-weight:700; }
+  .cell .ic { font-size:.72rem; }
+  .cell.out { opacity:.22; pointer-events:none; }
+  .cell.done { background:var(--grad); border:none; }
+  .cell.done .n { color:#1a1005; }
+  .cell.missed { border:1.5px solid var(--warn); }
+  .cell.rest { opacity:.5; }
+  .cell.today { box-shadow:0 0 0 2px var(--acc); }
+  .cell.sel { box-shadow:0 0 0 2px var(--acc2); }
+  .legend { display:flex; gap:14px; flex-wrap:wrap; padding:12px 4px 0; font-size:.64rem; color:var(--mut); }
+  .legend i { display:inline-block; width:11px; height:11px; border-radius:4px; margin-right:5px; vertical-align:-1px; }
+  /* sheets */
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:30; display:none; }
+  .overlay.show { display:block; }
+  .sheet { position:fixed; inset:auto 0 0 0; max-width:560px; margin:0 auto; background:#0d1628;
+        border-radius:24px 24px 0 0; border:1px solid var(--line); padding:20px 20px 30px;
+        box-shadow:0 -12px 40px rgba(0,0,0,.6); z-index:40; display:none; max-height:88vh; overflow-y:auto; }
+  .sheet.show { display:block; }
+  .grab { width:40px; height:4px; border-radius:999px; background:var(--line); margin:0 auto 16px; }
+  .sheet .title { font-weight:800; font-size:1.05rem; }
+  .zt { font-size:.62rem; border:1px solid var(--line); color:var(--mut); border-radius:999px; padding:3px 9px; margin-left:6px; white-space:nowrap; }
   .phase { display:inline-block; font-size:.6rem; padding:2px 8px; border-radius:999px; margin-left:6px; font-weight:700; }
   .ph1 { background:#1e3a5f; color:#93c5fd; } .ph2 { background:#42300f; color:#fbbf24; } .ph3 { background:#3b1d2a; color:#fb7185; }
-  .hdr { cursor:pointer; }
-  .chev { float:right; color:var(--mut); font-size:.8rem; transition:transform .2s; margin-top:1px; }
-  .card.open .chev { transform:rotate(90deg); }
-  .card .det, .card .full, .card .inputs, .card .miss { display:none; }
-  .card.open .det, .card.open .full, .card.open .inputs, .card.open .miss { display:block; }
-  .det { font-size:.78rem; color:var(--mut); margin-top:6px; line-height:1.5; }
-  .full { font-size:.78rem; background:#0d1628; border-radius:12px; padding:12px; margin-top:10px; line-height:1.6; border:1px solid var(--line); }
+  .det { font-size:.78rem; color:var(--mut); margin-top:8px; line-height:1.5; }
+  .full { font-size:.78rem; background:#141f38; border-radius:12px; padding:12px; margin-top:10px; line-height:1.6; border:1px solid var(--line); }
   .full b { color:var(--acc2); }
-  .miss { font-size:.7rem; color:var(--warn); margin-top:6px; }
-  .inputs { display:flex; gap:8px; margin-top:10px; }
-  .card.open .inputs { display:flex; }
-  .card.past { opacity:.45; }
+  .inputs { display:flex; gap:8px; margin-top:12px; }
   .note { margin-top:8px; }
+  .chkrow { display:flex; align-items:center; gap:10px; margin-top:14px; }
+  .chk { width:24px; height:24px; min-width:24px; accent-color:var(--acc); cursor:pointer; }
+  .done .title { text-decoration:line-through; color:var(--mut); }
+  /* clock */
+  .clock { font-size:4rem; font-weight:800; text-align:center; margin:12px 0 6px; letter-spacing:-.03em;
+        background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; font-variant-numeric:tabular-nums; }
+  .phase-big { font-size:.95rem; font-weight:800; color:var(--acc2); text-transform:uppercase; letter-spacing:.12em; text-align:center; }
+  .next-ph { font-size:.72rem; color:var(--mut); text-align:center; margin-bottom:14px; }
+  .timerbtns { display:flex; gap:10px; margin-top:18px; }
+  .timerbtns .primary { flex:1; }
   /* misc */
   .importbox { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .log { font-size:.72rem; color:var(--mut); margin-top:8px; line-height:1.55; }
@@ -90,26 +113,17 @@
   .zone .zl { font-size:.66rem; color:var(--mut); font-weight:600; }
   .zone .zv { font-weight:800; color:var(--acc); margin-top:2px; }
   svg text { fill:#8b9dc3; font-size:9px; }
-  details { margin-top:10px; }
-  summary { font-size:.75rem; color:var(--mut); cursor:pointer; }
-  .toast { position:fixed; bottom:20px; left:50%; transform:translateX(-50%) translateY(80px); background:var(--grad);
-           color:#1a1005; font-weight:800; font-size:.8rem; padding:12px 22px; border-radius:999px;
-           transition:transform .3s; z-index:50; box-shadow:0 8px 24px rgba(0,0,0,.4); }
+  .badges { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+  .bdg { background:#0d1628; border:1px solid var(--line); border-radius:14px; padding:12px 6px; text-align:center; }
+  .bdg .bi { font-size:1.5rem; }
+  .bdg .bn { font-size:.56rem; color:var(--mut); font-weight:700; margin-top:4px; line-height:1.3; }
+  .bdg.locked { opacity:.35; filter:grayscale(1); }
+  .bdg.won { border-color:rgba(251,146,60,.5); }
+  .toast { position:fixed; bottom:104px; left:50%; transform:translateX(-50%) translateY(90px); background:var(--grad);
+        color:#1a1005; font-weight:800; font-size:.8rem; padding:12px 22px; border-radius:999px;
+        transition:transform .3s; z-index:60; box-shadow:0 8px 24px rgba(0,0,0,.4); }
   .toast.show { transform:translateX(-50%) translateY(0); }
-  .hidden { display:none; }
-  /* timer sheet */
-  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.65); z-index:30; display:none; }
-  .overlay.show { display:block; }
-  .sheet { position:fixed; inset:auto 0 0 0; max-width:560px; margin:0 auto; background:#0d1628;
-           border-radius:24px 24px 0 0; border:1px solid var(--line); padding:24px 20px 42px;
-           box-shadow:0 -12px 40px rgba(0,0,0,.6); z-index:40; display:none; }
-  .sheet.show { display:block; }
-  .phase-big { font-size:.95rem; font-weight:800; color:var(--acc2); text-transform:uppercase; letter-spacing:.12em; text-align:center; }
-  .clock { font-size:4rem; font-weight:800; text-align:center; margin:12px 0 6px; letter-spacing:-.03em;
-           background:var(--grad); -webkit-background-clip:text; background-clip:text; color:transparent; font-variant-numeric:tabular-nums; }
-  .next-ph { font-size:.72rem; color:var(--mut); text-align:center; margin-bottom:14px; }
-  .timerbtns { display:flex; gap:10px; margin-top:18px; }
-  .timerbtns .primary { flex:1; }
+  .ringbox { display:flex; align-items:center; gap:16px; }
 </style>
 </head>
 <body>
@@ -121,24 +135,17 @@
   <span class="badge" id="todayBadge"></span>
 </header>
 
-<div class="tabs">
-  <button id="tabToday" class="on" onclick="showTab('today')">Today</button>
-  <button id="tabPlan" onclick="showTab('plan')">30-Day Plan</button>
-  <button id="tabProg" onclick="showTab('prog')">Progress</button>
-</div>
-
 <div class="wrap">
 
-  <!-- ============ TODAY TAB ============ -->
-  <div id="viewToday">
+  <!-- HOME -->
+  <div id="viewHome">
+    <div id="readinessCard"></div>
     <div id="nextCard"></div>
-
     <div class="tiles">
-      <div class="tile"><div class="v" id="tDone">0</div><div class="l">WORKOUTS DONE</div></div>
+      <div class="tile"><div class="v" id="tDone">0</div><div class="l">WORKOUTS</div></div>
       <div class="tile"><div class="v" id="tStreak">0 🔥</div><div class="l">DAY STREAK</div></div>
-      <div class="tile"><div class="v" id="tMin">0</div><div class="l">TOTAL MINUTES</div></div>
+      <div class="tile"><div class="v" id="tMin">0</div><div class="l">MINUTES</div></div>
     </div>
-
     <h2>Morning resting HR</h2>
     <div class="card">
       <div class="importbox" style="margin-bottom:10px">
@@ -146,34 +153,40 @@
           <label>Log today's resting HR (bpm)</label>
           <input type="number" inputmode="numeric" id="rhrInput" placeholder="60-70 typical">
         </div>
-        <button class="primary" onclick="addRhr()">Log</button>
+        <button class="primary small" style="align-self:flex-end" onclick="addRhr()">Log</button>
       </div>
-      <div class="importbox">
-        <div style="flex:1;min-width:190px">
-          <label>Or import Withings CSV (resting HR · sleep · weight)</label>
-          <input type="file" id="withingsFile" accept=".csv" style="padding:8px;font-size:.72rem">
-        </div>
-      </div>
-      <div class="muted" id="importMsg" style="margin-top:6px"></div>
-      <div id="rhrChart" style="margin-top:10px"></div>
+      <div id="rhrChart"></div>
       <div id="rhrNote" class="muted" style="margin-top:6px">Log it each morning — 7+ bpm above your usual means take an extra rest day.</div>
     </div>
   </div>
 
-  <!-- ============ PLAN TAB ============ -->
-  <div id="viewPlan" class="hidden">
-    <p class="muted" style="margin:0 4px 12px">Tap a day for the full workout guide. Tick when done and log minutes, avg HR, effort (1–10) and notes — that's what makes your plan adapt.</p>
-    <div id="plan"></div>
+  <!-- CALENDAR -->
+  <div id="viewCal" class="hidden">
+    <div class="card">
+      <div class="calhead">
+        <button id="calPrev" onclick="calMove(-1)">‹</button>
+        <div class="m" id="calMonth"></div>
+        <button id="calNext" onclick="calMove(1)">›</button>
+      </div>
+      <div class="grid" id="dowRow"></div>
+      <div class="grid" id="calGrid" style="margin-top:4px"></div>
+      <div class="legend">
+        <span><i style="background:var(--grad)"></i>Done</span>
+        <span><i style="border:1.5px solid var(--warn)"></i>Missed</span>
+        <span><i style="background:#0d1628;border:1px solid var(--line)"></i>Planned</span>
+        <span><i style="background:#0d1628;opacity:.5"></i>Rest</span>
+      </div>
+    </div>
     <h2>Your zones (max ≈ 178 bpm)</h2>
     <div class="zones">
-      <div class="card zone" style="margin-bottom:10px"><div class="zl">Easy (Z2)</div><div class="zv">107-125 bpm</div></div>
-      <div class="card zone" style="margin-bottom:10px"><div class="zl">Tempo (Z3)</div><div class="zv">133-151 bpm</div></div>
-      <div class="card zone" style="margin-bottom:10px"><div class="zl">Threshold (Z4)</div><div class="zv">151-160 bpm</div></div>
-      <div class="card zone" style="margin-bottom:10px"><div class="zl">VO2max (Z5)</div><div class="zv">160-169 bpm</div></div>
+      <div class="card" style="margin-bottom:10px"><div class="zl zl" style="font-size:.66rem;color:var(--mut);font-weight:600">Easy (Z2)</div><div style="font-weight:800;color:var(--acc)">107-125 bpm</div></div>
+      <div class="card" style="margin-bottom:10px"><div style="font-size:.66rem;color:var(--mut);font-weight:600">Tempo (Z3)</div><div style="font-weight:800;color:var(--acc)">133-151 bpm</div></div>
+      <div class="card" style="margin-bottom:10px"><div style="font-size:.66rem;color:var(--mut);font-weight:600">Threshold (Z4)</div><div style="font-weight:800;color:var(--acc)">151-160 bpm</div></div>
+      <div class="card" style="margin-bottom:10px"><div style="font-size:.66rem;color:var(--mut);font-weight:600">VO2max (Z5)</div><div style="font-weight:800;color:var(--acc)">160-169 bpm</div></div>
     </div>
   </div>
 
-  <!-- ============ PROGRESS TAB ============ -->
+  <!-- PROGRESS -->
   <div id="viewProg" class="hidden">
     <div class="card">
       <div class="ringbox">
@@ -182,14 +195,12 @@
           <div class="statline"><span>Workouts</span><b id="pDone"></b></div>
           <div class="statline" style="margin-top:6px"><span>Total time</span><b id="pMin"></b></div>
           <div class="statline" style="margin-top:6px"><span>Plan target</span><b id="pTarget"></b></div>
-          <div class="bar"><div id="progressBar"></div></div>
+          <div class="bar" style="margin-top:10px"><div id="progressBar"></div></div>
         </div>
       </div>
     </div>
-
     <h2>Minutes per week</h2>
     <div class="card"><div id="weekChart"></div></div>
-
     <h2>Sleep &amp; weight (Withings)</h2>
     <div class="card">
       <div class="tiles" style="grid-template-columns:1fr 1fr; margin-bottom:12px">
@@ -199,17 +210,24 @@
       <div id="sleepChart"></div>
       <div id="weightChart"></div>
     </div>
-
     <div class="card hidden" id="vo2Card">
       <div class="statline"><span>🏁 Estimated VO2max</span><b id="vo2Val"></b></div>
       <div class="muted" id="vo2Note" style="margin-top:6px"></div>
     </div>
-
+    <h2>Achievements</h2>
+    <div class="card"><div class="badges" id="badgeRow"></div></div>
     <h2>How your plan is adjusting</h2>
-    <div class="card">
-      <div class="log" id="adjLog"></div>
-    </div>
+    <div class="card"><div class="log" id="adjLog"></div></div>
+  </div>
 
+  <!-- SETTINGS -->
+  <div id="viewSet" class="hidden">
+    <h2>Withings sync</h2>
+    <div class="card">
+      <p class="muted" style="margin-bottom:12px">Import a Withings CSV export to pull in resting HR, sleep and weight automatically. Data stays on your phone.</p>
+      <input type="file" id="withingsFile" accept=".csv" style="padding:8px;font-size:.72rem;background:#0d1628;border:1px solid var(--line);border-radius:12px;color:var(--txt);width:100%">
+      <div class="muted" id="importMsg" style="margin-top:8px"></div>
+    </div>
     <h2>Your data</h2>
     <div class="card">
       <p class="muted" style="margin-bottom:12px">Everything is stored on this phone. Export a backup, move it to a new device, or start the plan over.</p>
@@ -220,18 +238,36 @@
       </div>
       <input type="file" id="importFile" accept=".json" class="hidden">
     </div>
+    <h2>About this plan</h2>
+    <div class="card">
+      <p class="muted">Personalized for age 42 · resting HR 60-70 · beginner base. 3 phases (Base → Build → Peak &amp; Test) ending with a 12-minute Cooper test to measure your VO2max gains. The plan adapts automatically: log effort (RPE) and heart rate after each session, and it makes the next hard session easier or harder. Missed sessions reschedule to your next rest day.</p>
+    </div>
   </div>
 </div>
 
-<div class="overlay" id="ovl" onclick="closeTimer()"></div>
+<nav>
+  <button id="navHome" class="on" onclick="showTab('home')"><span class="ic">🏠</span>Home</button>
+  <button id="navCal" onclick="showTab('cal')"><span class="ic">📅</span>Calendar</button>
+  <button id="navProg" onclick="showTab('prog')"><span class="ic">📊</span>Progress</button>
+  <button id="navSet" onclick="showTab('set')"><span class="ic">⚙️</span>Settings</button>
+</nav>
+
+<div class="overlay" id="ovl" onclick="closeSheets()"></div>
+
+<div class="sheet" id="daySheet">
+  <div class="grab"></div>
+  <div id="dayBody"></div>
+</div>
+
 <div class="sheet" id="timerSheet">
+  <div class="grab"></div>
   <div class="phase-big" id="tPhase">Warm-up</div>
   <div class="clock" id="tClock">15:00</div>
   <div class="next-ph" id="tNext"></div>
   <div class="bar"><div id="tBar" style="width:0%"></div></div>
   <div class="timerbtns">
     <button class="primary" id="tBtn" onclick="toggleTimer()">▶ Start</button>
-    <button class="ghost" onclick="closeTimer()">Close</button>
+    <button class="ghost" onclick="closeSheets()">Close</button>
   </div>
 </div>
 
@@ -254,6 +290,7 @@ if (!state || !state.start) {
 let logs = load("ft30b_logs", {});
 let rhr  = load("ft30b_rhr", []);
 let makeup = load("ft30b_makeup", []);
+let calCursor = new Date(dayDate(0)); calCursor.setDate(1);
 
 function dayDate(i){ return new Date(state.start + i*DAY_MS); }
 function fmt(d){ return d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); }
@@ -334,7 +371,7 @@ function reschedule(){
   }
 }
 
-// ---------- RHR & Withings ----------
+// ---------- RHR / readiness ----------
 function upsertRhr(entry){
   const ix=rhr.findIndex(r=>r.date===entry.date);
   if(ix>=0) rhr[ix]={...rhr[ix],...entry}; else rhr.push(entry);
@@ -345,6 +382,15 @@ function addRhr(){
   const inp=document.getElementById("rhrInput"), v=Number(inp.value);
   if(!v||v<30||v>120) return;
   upsertRhr({date:fmt(today), bpm:v}); inp.value=""; toast("Resting HR logged ✓"); renderAll();
+}
+function readiness(){
+  const last=rhr[rhr.length-1];
+  if(!last) return null;
+  let score=50;
+  if(last.bpm) score += Math.min(20, Math.max(-20,(67-last.bpm)*2.5));
+  if(last.sleep!=null) score += Math.min(25, Math.max(-20,(last.sleep-420)/12));
+  return { score:Math.round(Math.min(95,Math.max(10,score))), label: score>=70?"Ready to train":score>=50?"Go easy today":"Take a rest day",
+           color: score>=70?"#34d399":score>=50?"#fbbf24":"#f87171" };
 }
 document.getElementById("withingsFile").addEventListener("change", function(){
   const f=this.files[0]; if(!f) return;
@@ -415,76 +461,9 @@ document.getElementById("importFile").addEventListener("change", function(){
 });
 function resetPlan(){
   if(!confirm("Restart the 30-day plan from tomorrow? Your logs and resting HR history will be cleared.")) return;
-  ["ft30b_state","ft30b_logs","ft30b_makeup"].forEach(k=>localStorage.removeItem(k));
-  localStorage.removeItem("ft30b_rhr");
+  ["ft30b_state","ft30b_logs","ft30b_makeup","ft30b_rhr"].forEach(k=>localStorage.removeItem(k));
   location.reload();
 }
-
-// ---------- guided timer ----------
-let tmr = null, tick = null;
-function buildPhases(work){
-  if (work==="intervals"){ const ph=[{n:"Warm-up",len:15*60}];
-    for(let r=0;r<state.reps;r++){ ph.push({n:"Hard "+(r+1)+"/"+state.reps,len:state.repLen*60}); ph.push({n:"Easy",len:state.restMin*60}); }
-    ph.push({n:"Cool-down",len:10*60}); return ph; }
-  if (work==="tempo") return [{n:"Warm-up",len:15*60},{n:"Tempo — comfortably hard",len:state.tempoMin*60},{n:"Cool-down",len:15*60}];
-  if (work==="test") return [{n:"Warm-up",len:10*60},{n:"MAX EFFORT — 12 min",len:12*60},{n:"Cool-down",len:5*60}];
-  return [{n:"Steady easy",len:45*60}];
-}
-function fmtClock(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
-function beep(times){
-  try{ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
-    const a=new AC();
-    for(let k=0;k<(times||1);k++){ const o=a.createOscillator(),g=a.createGain();
-      o.connect(g); g.connect(a.destination); o.frequency.value=880;
-      const t=a.currentTime+k*0.6; g.gain.setValueAtTime(0.001,t);
-      g.gain.exponentialRampToValueAtTime(0.3,t+0.03); g.gain.exponentialRampToValueAtTime(0.001,t+0.45);
-      o.start(t); o.stop(t+0.5); }
-  }catch(e){}
-  if(navigator.vibrate){ try{ navigator.vibrate(200); }catch(e){} }
-}
-function openTimer(i){
-  const phases=buildPhases(planFor(i).work);
-  tmr={ i, phases, ix:0, left:phases[0].len, running:false, done:0 };
-  document.getElementById("ovl").classList.add("show");
-  document.getElementById("timerSheet").classList.add("show");
-  paintTimer();
-}
-function paintTimer(){
-  const ph=tmr.phases[tmr.ix], total=tmr.phases.reduce((s,p)=>s+p.len,0);
-  document.getElementById("tPhase").textContent=ph.n;
-  document.getElementById("tClock").textContent=fmtClock(tmr.left);
-  const nxt=tmr.phases[tmr.ix+1];
-  document.getElementById("tNext").textContent=nxt?("Next: "+nxt.n+" · "+fmtClock(nxt.len)):"Last phase — finish strong!";
-  document.getElementById("tBar").style.width=((tmr.done+(ph.len-tmr.left))/total*100)+"%";
-  document.getElementById("tBtn").textContent=tmr.running?"⏸ Pause":"▶ "+(tmr.done||tmr.left<ph.len?"Resume":"Start");
-}
-function toggleTimer(){
-  if(!tmr) return;
-  if(tmr.running){ tmr.running=false; clearInterval(tick); }
-  else { tmr.running=true;
-    tick=setInterval(()=>{
-      tmr.left--; tmr.done++;
-      if(tmr.left<=0){
-        beep(2); tmr.ix++;
-        if(tmr.ix>=tmr.phases.length){ clearInterval(tick); tmr.running=false;
-          beep(4);
-          logs[tmr.i]=logs[tmr.i]||{};
-          if(!logs[tmr.i].duration) logs[tmr.i].duration=Math.round(tmr.done/60);
-          logs[tmr.i].checked=true; save("ft30b_logs",logs);
-          closeTimer(); toast("Session complete! Logged ✓🎉"); renderAll(); return; }
-        tmr.left=tmr.phases[tmr.ix].len;
-      }
-      paintTimer();
-    },1000);
-  }
-  paintTimer();
-}
-function closeTimer(){
-  if(tmr&&tmr.running){ clearInterval(tick); tmr.running=false; }
-  document.getElementById("ovl").classList.remove("show");
-  document.getElementById("timerSheet").classList.remove("show");
-}
-window.openTimer=openTimer; window.toggleTimer=toggleTimer; window.closeTimer=closeTimer;
 
 // ---------- stats ----------
 function totals(){
@@ -522,24 +501,27 @@ function weekMinutes(){
   return out;
 }
 
-// ---------- render ----------
+// ---------- navigation ----------
 function showTab(t){
-  ["today","plan","prog"].forEach(v=>{
-    document.getElementById("view"+v[0].toUpperCase()+v.slice(1)).classList.toggle("hidden", v!==t);
-  });
-  document.getElementById("tabToday").classList.toggle("on", t==="today");
-  document.getElementById("tabPlan").classList.toggle("on", t==="plan");
-  document.getElementById("tabProg").classList.toggle("on", t==="prog");
+  ["home","cal","prog","set"].forEach(v=>document.getElementById("view"+v[0].toUpperCase()+v.slice(1)).classList.toggle("hidden", v!==t));
+  document.getElementById("navHome").classList.toggle("on", t==="home");
+  document.getElementById("navCal").classList.toggle("on", t==="cal");
+  document.getElementById("navProg").classList.toggle("on", t==="prog");
+  document.getElementById("navSet").classList.toggle("on", t==="set");
   if(t==="prog") renderProg();
-  if(t==="plan") renderPlan();
-  if(t==="today") renderToday();
+  if(t==="cal") renderCal();
+  if(t==="home") renderHome();
+  window.scrollTo(0,0);
 }
-window.showTab = showTab;
-window.addRhr = addRhr;
-window.exportData = exportData;
-window.resetPlan = resetPlan;
+function closeSheets(){
+  if(tmr&&tmr.running){ clearInterval(tick); tmr.running=false; }
+  document.getElementById("ovl").classList.remove("show");
+  document.querySelectorAll(".sheet").forEach(s=>s.classList.remove("show"));
+  selDay=-1; renderCal();
+}
 
-function logInputs(i, showNote){
+// ---------- home ----------
+function logInputs(i){
   const l=logs[i]||{};
   return `
   <div class="inputs">
@@ -547,7 +529,7 @@ function logInputs(i, showNote){
     <input type="number" inputmode="numeric" placeholder="avg HR" data-i="${i}" data-f="avgHr" value="${l.avgHr??""}">
     <input type="number" inputmode="decimal" placeholder="RPE 1-10" data-i="${i}" data-f="rpe" value="${l.rpe??""}">
   </div>
-  ${showNote?`<input class="note" type="text" placeholder="Notes (distance, how it went...)" data-i="${i}" data-f="note" value="${(l.note??"").replace(/"/g,"&quot;")}">`:""}`;
+  <input class="note" type="text" placeholder="Notes (distance, how it went...)" data-i="${i}" data-f="note" value="${(l.note??"").replace(/"/g,"&quot;")}">`;
 }
 function wireInputs(root){
   root.querySelectorAll(".chk").forEach(cb=>cb.addEventListener("change",e=>{
@@ -556,16 +538,34 @@ function wireInputs(root){
     if (e.target.checked){ if (logs[i].duration) adapt(i); toast("Nice work! 💪"); }
     else toast("Unmarked");
     renderAll();
+    if(selDay>=0 && document.getElementById("daySheet").classList.contains("show") && i===selDay) openDay(selDay);
   }));
   root.querySelectorAll("input[data-i]").forEach(inp=>inp.addEventListener("input",e=>{
     const i=+e.target.dataset.i, f=e.target.dataset.f;
     logs[i]=logs[i]||{}; logs[i][f]=e.target.value; save("ft30b_logs",logs);
     if (logs[i].duration) adapt(i);
   }));
-  root.querySelectorAll(".hdr").forEach(h=>h.addEventListener("click",()=>h.closest(".card").classList.toggle("open")));
+  root.querySelectorAll("[data-open]").forEach(el=>el.addEventListener("click",()=>openDay(+el.dataset.open)));
 }
-
-function renderToday(){
+function renderHome(){
+  // readiness
+  const rd=readiness();
+  const rc=document.getElementById("readinessCard");
+  if(rd){
+    const C=2*Math.PI*30;
+    rc.innerHTML=`<div class="card" style="display:flex;align-items:center;gap:16px">
+      <svg width="86" height="86" viewBox="0 0 80 80">
+        <circle cx="40" cy="40" r="30" fill="none" stroke="#0d1628" stroke-width="9"/>
+        <circle cx="40" cy="40" r="30" fill="none" stroke="${rd.color}" stroke-width="9" stroke-linecap="round"
+          stroke-dasharray="${C}" stroke-dashoffset="${C*(1-rd.score/100)}" transform="rotate(-90 40 40)"/>
+        <text x="40" y="44" text-anchor="middle" style="fill:#eef2ff;font-size:18px;font-weight:800">${rd.score}</text>
+      </svg>
+      <div><div style="font-weight:800;font-size:1rem">${rd.label}</div>
+      <div class="muted" style="margin-top:4px">Based on your latest resting HR${rhr[rhr.length-1].sleep!=null?" and last night's sleep":""}.</div></div>
+    </div>`;
+  } else rc.innerHTML=`<div class="card"><div style="font-weight:800">Ready to start? 🚀</div>
+    <div class="muted" style="margin-top:4px">Log your resting HR each morning (or import from Withings in Settings) to get a daily readiness score.</div></div>`;
+  // next workout
   const el=document.getElementById("nextCard");
   let i = nextIdx(); if(i<0) i=29;
   const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=isDone(i);
@@ -573,18 +573,16 @@ function renderToday(){
   const daysAway = Math.round((d-today)/DAY_MS);
   const when = isToday ? "Today" : (daysAway===1?"Tomorrow":"in "+daysAway+" days");
   el.innerHTML = `
-  <div class="card today open">
-    <div class="row">
-      ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:22px"></span>'}
+  <div class="card" ${isToday?'style="border-color:rgba(251,146,60,.55)"':""}>
+    <div style="display:flex;gap:11px;align-items:flex-start">
+      ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:24px"></span>'}
       <div style="flex:1;min-width:0">
-        <div class="hdr" style="cursor:default">
-          <span class="title">${p.icon} ${p.title}</span><span class="zt">${when} · D${i+1}</span>
-        </div>
+        <span class="title" style="font-weight:800;font-size:1rem">${p.icon} ${p.title}</span><span class="zt">${when} · Day ${i+1}</span>
         <div class="det">${p.detail}</div>
-        ${p.zone?`<div class="det" style="margin-top:4px">Target zone: <b style="color:var(--acc)">${p.zone} bpm</b></div>`:""}
+        ${p.zone?`<div class="det" style="margin-top:2px">Target zone: <b style="color:var(--acc)">${p.zone} bpm</b></div>`:""}
         ${TIPS[p.work]?`<div class="full">${TIPS[p.work]}</div>`:""}
-        ${p.work?logInputs(i,true):""}
-        ${p.work?`<div style="margin-top:10px"><button class="ghost small" onclick="openTimer(${i})">⏱ Guided timer</button></div>`:""}
+        ${p.work?logInputs(i):""}
+        ${p.work?`<div style="margin-top:12px"><button class="ghost small" onclick="openTimer(${i})">⏱ Guided timer</button></div>`:""}
       </div>
     </div>
   </div>`;
@@ -598,40 +596,84 @@ function renderToday(){
   renderRhr();
 }
 
-function renderPlan(){
-  const planEl=document.getElementById("plan"); planEl.innerHTML="";
-  const tIdx=todayIdx();
-  for(let i=0;i<30;i++){
-    if (i%7===0){ const h=document.createElement("div"); h.className="wk"; h.innerHTML="Week "+(i/7+1)+"<span>"+phase(i).name+" · "+fmt(dayDate(i))+" – "+fmt(dayDate(Math.min(i+6,29)))+"</span>"; planEl.appendChild(h); }
-    const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=isDone(i);
-    const isToday=i===tIdx, isPast=d<today;
-    const missed = p.work && isPast && !doneB && !makeup.includes(i);
-    const ph=phase(i);
-    const c=document.createElement("div");
-    c.className="card day"+(isToday?" today open":"")+(doneB?" done":"")+((isPast&&!isToday)?" past":"");
-    c.innerHTML=`
-      <div class="row">
-        ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:22px"></span>'}
-        <div style="flex:1;min-width:0">
-          <div class="hdr"><span class="title">D${i+1} · ${fmt(d)}: ${p.icon} ${p.title}</span><span class="phase ${ph.cls}">${ph.name}</span>${p.zone?`<span class="zt">${p.zone} bpm</span>`:""}<span class="chev">›</span></div>
-          <div class="det">${p.detail}</div>
-          ${TIPS[p.work]?`<div class="full">${TIPS[p.work]}</div>`:""}
-          ${missed?'<div class="miss">Missed — rescheduled to your next rest day.</div>':""}
-          ${p.work?logInputs(i,true):""}
-        </div>
-      </div>`;
-    planEl.appendChild(c);
+// ---------- calendar ----------
+let selDay=-1;
+function calMove(dir){
+  const first=new Date(dayDate(0)), last=dayDate(29);
+  const nm=new Date(calCursor); nm.setMonth(nm.getMonth()+dir);
+  const nme=new Date(nm); nme.setMonth(nme.getMonth()+1); nme.setDate(0);
+  const nms=new Date(nm.getFullYear(),nm.getMonth(),1);
+  if(nme<first||nms>last) return;
+  calCursor=nm; renderCal();
+}
+function renderCal(){
+  document.getElementById("dowRow").innerHTML=["S","M","T","W","T","F","S"].map(d=>'<div class="dow">'+d+'</div>').join("");
+  document.getElementById("calMonth").textContent=calCursor.toLocaleDateString("en-US",{month:"long",year:"numeric"});
+  const first=new Date(calCursor); const startDow=first.getDay();
+  const dim=new Date(calCursor.getFullYear(),calCursor.getMonth()+1,0).getDate();
+  const pFirst=new Date(dayDate(0)), pLast=dayDate(29);
+  let html="";
+  for(let i=0;i<startDow;i++) html+='<div class="cell out"></div>';
+  for(let day=1;day<=dim;day++){
+    const d=new Date(calCursor.getFullYear(),calCursor.getMonth(),day);
+    if(d<pFirst||d>pLast){ html+='<div class="cell out"><span class="n">'+day+'</span></div>'; continue; }
+    const idx=Math.round((d-state.start)/DAY_MS);
+    const p=planFor(idx), done=isDone(idx), isPast=d<today;
+    const missed=p.work&&isPast&&!done&&!makeup.includes(idx);
+    let cls="cell";
+    if(done) cls+=" done"; else if(missed) cls+=" missed"; else if(!p.work) cls+=" rest";
+    if(d.getTime()===today.getTime()) cls+=" today";
+    if(idx===selDay) cls+=" sel";
+    html+=`<div class="${cls}" data-open="${idx}"><span class="n">${day}</span><span class="ic">${done?"✓":(p.icon||"")}</span></div>`;
   }
-  wireInputs(planEl);
+  document.getElementById("calGrid").innerHTML=html;
+  wireInputs(document.getElementById("calGrid"));
+  const prevOk=new Date(calCursor.getFullYear(),calCursor.getMonth(),0)>=new Date(dayDate(0));
+  const nextOk=new Date(calCursor.getFullYear(),calCursor.getMonth()+1,1)<=pLast;
+  document.getElementById("calPrev").disabled=!prevOk;
+  document.getElementById("calNext").disabled=!nextOk;
+}
+function openDay(i){
+  selDay=i;
+  const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=isDone(i), ph=phase(i);
+  const isPast=d<today;
+  const missed=p.work&&isPast&&!doneB&&!makeup.includes(i);
+  document.getElementById("dayBody").innerHTML=`
+    <div style="display:flex;gap:11px;align-items:flex-start">
+      ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:24px"></span>'}
+      <div style="flex:1;min-width:0">
+        <span class="title">${p.icon} ${p.title}</span><span class="phase ${ph.cls}">${ph.name}</span>${p.zone?`<span class="zt">${p.zone} bpm</span>`:""}
+        <div class="det">${fmt(d)} · Day ${i+1} of 30</div>
+        <div class="det">${p.detail}</div>
+        ${missed?'<div class="det" style="color:var(--warn)">Missed — rescheduled to your next rest day.</div>':""}
+        ${TIPS[p.work]?`<div class="full">${TIPS[p.work]}</div>`:""}
+        ${p.work?logInputs(i):""}
+        ${p.work?`<div style="margin-top:12px"><button class="ghost small" onclick="openTimer(${i})">⏱ Guided timer</button></div>`:""}
+      </div>
+    </div>`;
+  document.getElementById("ovl").classList.add("show");
+  document.getElementById("daySheet").classList.add("show");
+  wireInputs(document.getElementById("dayBody"));
+  renderCal();
 }
 
+// ---------- progress ----------
+const BADGES=[
+  { name:"First Workout", icon:"🎉", test:t=>t.done>=1 },
+  { name:"3-Day Streak", icon:"🔥", test:()=>streak()>=3 },
+  { name:"Week 1 Done", icon:"📅", test:t=>{ for(let i=0;i<7;i++){ const p=planFor(i); if(p.work&&!isDone(i)) return false; } return true; } },
+  { name:"Halfway", icon:"⛰️", test:t=>t.done>=Math.ceil(t.total/2) },
+  { name:"7-Day Streak", icon:"⚡", test:()=>streak()>=7 },
+  { name:"600 Minutes", icon:"⏳", test:t=>t.min>=600 },
+  { name:"Cooper Tested", icon:"🏁", test:()=>isDone(29) },
+  { name:"30 Days Done", icon:"🏆", test:t=>t.done>=t.total }
+];
 function renderProg(){
   const t=totals();
   document.getElementById("pDone").textContent=t.done+" / "+t.total;
   document.getElementById("pMin").textContent=t.min+" min";
   document.getElementById("pTarget").textContent="~"+targetMin()+" min";
   document.getElementById("progressBar").style.width=(t.total?t.done/t.total*100:0)+"%";
-  // ring
   const pct=t.total?t.done/t.total:0, C=2*Math.PI*48;
   document.getElementById("ringSvg").innerHTML=`
     <circle cx="60" cy="60" r="48" fill="none" stroke="#0d1628" stroke-width="11"/>
@@ -641,7 +683,6 @@ function renderProg(){
       <stop offset="0" stop-color="#fb923c"/><stop offset="1" stop-color="#fbbf24"/></linearGradient></defs>
     <text x="60" y="57" text-anchor="middle" style="fill:#eef2ff;font-size:20px;font-weight:800">${Math.round(pct*100)}%</text>
     <text x="60" y="76" text-anchor="middle" style="fill:#8b9dc3;font-size:9px">COMPLETE</text>`;
-  // week bars
   const wk=weekMinutes(), W=320,H=120,pad=30, maxM=Math.max(...wk.map(w=>w.min),100);
   const bw=(W-pad-10)/5-14;
   document.getElementById("weekChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
@@ -649,38 +690,40 @@ function renderProg(){
       return `<rect x="${pad+ix*(bw+14)}" y="${H-28-h}" width="${bw}" height="${h}" rx="6" fill="url(#g1)" opacity="${w.min?1:.25}"/>
       <text x="${pad+ix*(bw+14)+bw/2}" y="${H-14}" text-anchor="middle">${w.label}</text>
       <text x="${pad+ix*(bw+14)+bw/2}" y="${H-32-h}" text-anchor="middle" style="font-size:8px">${w.min||""}</text>`; }).join("")}
-    <defs><linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#fbbf24"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>
   </svg>`;
   document.getElementById("adjLog").innerHTML = state.adjLog.length ? state.adjLog.map(m=>"<div>"+m+"</div>").join("") : "<div>No adjustments yet. They appear here as you log workouts and Withings data.</div>";
+  // badges
+  document.getElementById("badgeRow").innerHTML = BADGES.map(b=>{
+    const won=b.test(t); return `<div class="bdg ${won?"won":"locked"}"><div class="bi">${won?b.icon:"🔒"}</div><div class="bn">${b.name}</div></div>`;
+  }).join("");
   // sleep & weight
   const sl=rhr.filter(r=>r.sleep!=null).slice(-14);
   const wt=rhr.filter(r=>r.weight!=null);
   document.getElementById("sSleep").textContent = sl.length ? (sl[sl.length-1].sleep/60).toFixed(1)+"h" : "–";
   document.getElementById("sWeight").textContent = wt.length ? wt[wt.length-1].weight : "–";
   if(sl.length>=2){
-    const W=320,H=84,pad=8, maxS=Math.max(...sl.map(r=>r.sleep),480);
-    const bw=(W-pad*2)/sl.length-6;
-    document.getElementById("sleepChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
-      <line x1="${pad}" y1="${H-26-(420/maxS)*(H-38)}" x2="${W-pad}" y2="${H-26-(420/maxS)*(H-38)}" stroke="#f87171" stroke-dasharray="3,3" stroke-width="1"/>
-      <text x="${W-30}" y="${H-30-(420/maxS)*(H-38)}" fill="#f87171" style="font-size:8px">7h</text>
-      ${sl.map((r,ix)=>{ const h=Math.max(3,(r.sleep/maxS)*(H-38));
-        return `<rect x="${pad+ix*(bw+6)}" y="${H-26-h}" width="${bw}" height="${h}" rx="4" fill="url(#g1)" opacity="${r.sleep<420?0.45:1}"/>
-        <text x="${pad+ix*(bw+6)+bw/2}" y="${H-14}" text-anchor="middle" style="font-size:7px">${r.date.split(" ")[1]}</text>`; }).join("")}
+    const W2=320,H2=84,pad2=8, maxS=Math.max(...sl.map(r=>r.sleep),480);
+    const bw2=(W2-pad2*2)/sl.length-6;
+    document.getElementById("sleepChart").innerHTML=`<svg viewBox="0 0 ${W2} ${H2}" style="width:100%">
+      <line x1="${pad2}" y1="${H2-26-(420/maxS)*(H2-38)}" x2="${W2-pad2}" y2="${H2-26-(420/maxS)*(H2-38)}" stroke="#f87171" stroke-dasharray="3,3" stroke-width="1"/>
+      <text x="${W2-30}" y="${H2-30-(420/maxS)*(H2-38)}" fill="#f87171" style="font-size:8px">7h</text>
+      ${sl.map((r,ix)=>{ const h=Math.max(3,(r.sleep/maxS)*(H2-38));
+        return `<rect x="${pad2+ix*(bw2+6)}" y="${H2-26-h}" width="${bw2}" height="${h}" rx="4" fill="url(#g1)" opacity="${r.sleep<420?0.45:1}"/>
+        <text x="${pad2+ix*(bw2+6)+bw2/2}" y="${H2-14}" text-anchor="middle" style="font-size:7px">${r.date.split(" ")[1]}</text>`; }).join("")}
     </svg>`;
   } else document.getElementById("sleepChart").innerHTML='<p class="muted">Import a Withings CSV with sleep data to see your last 14 nights (red line = 7h minimum for recovery).</p>';
   if(wt.length>=2){
-    const W=320,H=70,pad=26;
+    const W2=320,H2=70,pad2=26;
     const vals=wt.map(r=>r.weight); let mn=Math.min(...vals)-1, mx=Math.max(...vals)+1;
-    const x=i=>pad+i*(W-pad-6)/(wt.length-1), y=v=>H-18-(v-mn)/(mx-mn)*(H-30);
+    const x=i=>pad2+i*(W2-pad2-6)/(wt.length-1), y=v=>H2-18-(v-mn)/(mx-mn)*(H2-30);
     const pts=wt.map((r,i)=>x(i)+","+y(r.weight)).join(" ");
-    document.getElementById("weightChart").innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
+    document.getElementById("weightChart").innerHTML=`<svg viewBox="0 0 ${W2} ${H2}" style="width:100%">
       <polyline points="${pts}" fill="none" stroke="url(#g2)" stroke-width="2"/>
       ${wt.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r.weight)}" r="2.5" fill="#fbbf24"/>`).join("")}
-      <text x="2" y="12">${mx.toFixed(1)}</text><text x="2" y="${H-10}">${mn.toFixed(1)}</text>
+      <text x="2" y="12">${mx.toFixed(1)}</text><text x="2" y="${H2-10}">${mn.toFixed(1)}</text>
     </svg>`;
   } else document.getElementById("weightChart").innerHTML="";
-  // cooper VO2 estimate
+  // cooper VO2
   const tl=logs[29];
   if(tl){ const m=/(\d{2,5})\s*m/.exec(String(tl.rpe||"")+" "+String(tl.note||""));
     if(m){ const vo2=(+m[1]-504.9)/44.73;
@@ -690,6 +733,7 @@ function renderProg(){
       } } }
 }
 
+// ---------- RHR chart (home) ----------
 function renderRhr(){
   const el=document.getElementById("rhrChart");
   const cutoff=state.start-7*DAY_MS;
@@ -701,8 +745,8 @@ function renderRhr(){
   const y=b=>H-20-(b-min)/(max-min)*(H-34);
   const pts=d.map((r,i)=>x(i)+","+y(r.bpm)).join(" ");
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" style="width:100%">
-    <line x1="${pad}" y1="${H-20}" x2="${W-6}" y2="${H-20}" stroke="#2a3a5c"/>
-    <line x1="${pad}" y1="6" x2="${pad}" y2="${H-20}" stroke="#2a3a5c"/>
+    <line x1="${pad}" y1="${H-20}" x2="${W-6}" y2="${H-20}" stroke="#28395c"/>
+    <line x1="${pad}" y1="6" x2="${pad}" y2="${H-20}" stroke="#28395c"/>
     <text x="2" y="14">${Math.round(max)}</text><text x="2" y="${H-18}">${Math.round(min)}</text>
     <line x1="${pad}" y1="${y(67)}" x2="${W-6}" y2="${y(67)}" stroke="#f87171" stroke-dasharray="3,3" stroke-width="1"/>
     <text x="${W-58}" y="${y(67)-3}" fill="#f87171">67 baseline</text>
@@ -715,11 +759,76 @@ function renderRhr(){
   </svg>`;
 }
 
+// ---------- guided timer ----------
+let tmr = null, tick = null;
+function buildPhases(work){
+  if (work==="intervals"){ const ph=[{n:"Warm-up",len:15*60}];
+    for(let r=0;r<state.reps;r++){ ph.push({n:"Hard "+(r+1)+"/"+state.reps,len:state.repLen*60}); ph.push({n:"Easy",len:state.restMin*60}); }
+    ph.push({n:"Cool-down",len:10*60}); return ph; }
+  if (work==="tempo") return [{n:"Warm-up",len:15*60},{n:"Tempo — comfortably hard",len:state.tempoMin*60},{n:"Cool-down",len:15*60}];
+  if (work==="test") return [{n:"Warm-up",len:10*60},{n:"MAX EFFORT — 12 min",len:12*60},{n:"Cool-down",len:5*60}];
+  return [{n:"Steady easy",len:45*60}];
+}
+function fmtClock(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
+function beep(times){
+  try{ const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    const a=new AC();
+    for(let k=0;k<(times||1);k++){ const o=a.createOscillator(),g=a.createGain();
+      o.connect(g); g.connect(a.destination); o.frequency.value=880;
+      const t=a.currentTime+k*0.6; g.gain.setValueAtTime(0.001,t);
+      g.gain.exponentialRampToValueAtTime(0.3,t+0.03); g.gain.exponentialRampToValueAtTime(0.001,t+0.45);
+      o.start(t); o.stop(t+0.5); }
+  }catch(e){}
+  if(navigator.vibrate){ try{ navigator.vibrate(200); }catch(e){} }
+}
+function openTimer(i){
+  const phases=buildPhases(planFor(i).work);
+  tmr={ i, phases, ix:0, left:phases[0].len, running:false, done:0 };
+  document.getElementById("daySheet").classList.remove("show");
+  document.getElementById("ovl").classList.add("show");
+  document.getElementById("timerSheet").classList.add("show");
+  paintTimer();
+}
+function paintTimer(){
+  const ph=tmr.phases[tmr.ix], total=tmr.phases.reduce((s,p)=>s+p.len,0);
+  document.getElementById("tPhase").textContent=ph.n;
+  document.getElementById("tClock").textContent=fmtClock(tmr.left);
+  const nxt=tmr.phases[tmr.ix+1];
+  document.getElementById("tNext").textContent=nxt?("Next: "+nxt.n+" · "+fmtClock(nxt.len)):"Last phase — finish strong!";
+  document.getElementById("tBar").style.width=((tmr.done+(ph.len-tmr.left))/total*100)+"%";
+  document.getElementById("tBtn").textContent=tmr.running?"⏸ Pause":"▶ "+(tmr.done||tmr.left<ph.len?"Resume":"Start");
+}
+function toggleTimer(){
+  if(!tmr) return;
+  if(tmr.running){ tmr.running=false; clearInterval(tick); }
+  else { tmr.running=true;
+    tick=setInterval(()=>{
+      tmr.left--; tmr.done++;
+      if(tmr.left<=0){
+        beep(2); tmr.ix++;
+        if(tmr.ix>=tmr.phases.length){ clearInterval(tick); tmr.running=false;
+          beep(4);
+          logs[tmr.i]=logs[tmr.i]||{};
+          if(!logs[tmr.i].duration) logs[tmr.i].duration=Math.round(tmr.done/60);
+          logs[tmr.i].checked=true; save("ft30b_logs",logs);
+          closeSheets(); toast("Session complete! Logged ✓🎉"); renderAll(); return; }
+        tmr.left=tmr.phases[tmr.ix].len;
+      }
+      paintTimer();
+    },1000);
+  }
+  paintTimer();
+}
+window.openTimer=openTimer; window.toggleTimer=toggleTimer; window.closeSheets=closeSheets;
+window.showTab=showTab; window.addRhr=addRhr; window.exportData=exportData; window.resetPlan=resetPlan;
+window.calMove=calMove; window.openDay=openDay;
+
+// ---------- render all ----------
 function renderAll(){
   document.getElementById("rangeLabel").textContent = fmt(dayDate(0))+" – "+fmt(dayDate(29))+" · 30 days";
   document.getElementById("todayBadge").textContent = TODAY;
-  renderToday();
-  if(!document.getElementById("viewPlan").classList.contains("hidden")) renderPlan();
+  renderHome();
+  if(!document.getElementById("viewCal").classList.contains("hidden")) renderCal();
   if(!document.getElementById("viewProg").classList.contains("hidden")) renderProg();
 }
 
