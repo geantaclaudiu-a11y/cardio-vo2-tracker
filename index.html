@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -25,6 +26,9 @@
   .zt { font-size:.62rem; border:1px solid var(--line); color:var(--mut); border-radius:9999px; padding:2px 8px; margin-left:6px; white-space:nowrap; }
   .det { font-size:.74rem; color:var(--mut); margin-top:4px; line-height:1.45; }
   .miss { font-size:.68rem; color:var(--warn); margin-top:4px; }
+  .wk { font-size:.85rem; font-weight:700; margin:16px 0 8px; display:flex; justify-content:space-between; align-items:baseline; }
+  .wk span { font-size:.62rem; color:var(--mut); font-weight:600; }
+  .card.past { opacity:.5; }
   .inputs { display:flex; gap:8px; margin-top:8px; }
   input[type=number], input[type=file] { background:#0f172a; border:1px solid var(--line); border-radius:8px; color:var(--txt); padding:8px; font-size:.82rem; width:100%; }
   input:focus { outline:1px solid var(--acc); }
@@ -74,6 +78,7 @@
 </div>
 
 <h2>30-day schedule</h2>
+<p class="muted" style="margin:-4px 0 10px">Tick a workout when done. Log minutes, avg HR and effort (1 easy – 10 all-out) — that's what makes your plan adapt.</p>
 <div id="plan"></div>
 
 <h2>Morning resting HR</h2>
@@ -119,14 +124,14 @@ const TODAY = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Satu
 function load(k,f){ try{ const r=localStorage.getItem(k); return r?JSON.parse(r):f; }catch(e){ return f; } }
 function save(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
 
-let state = load("ft30_state", null);
+let state = load("ft30b_state", null);
 if (!state || !state.start) {
-  state = { start: today.getTime(), tempoMin:10, reps:8, repLen:1, restMin:2, longMin:60, adjLog: [] };
-  save("ft30_state", state);
+  state = { start: today.getTime()+DAY_MS, tempoMin:10, reps:8, repLen:1, restMin:2, longMin:60, adjLog: [] };
+  save("ft30b_state", state);
 }
-let logs = load("ft30_logs", {});
-let rhr  = load("ft30_rhr", []);
-let makeup = load("ft30_makeup", []);
+let logs = load("ft30b_logs", {});
+let rhr  = load("ft30b_rhr", []);
+let makeup = load("ft30b_makeup", []);
 
 function dayDate(i){ return new Date(state.start + i*DAY_MS); }
 function fmt(d){ return d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); }
@@ -157,7 +162,7 @@ function planFor(i){
 }
 
 // ---------- adaptation ----------
-function logAdj(msg){ state.adjLog.unshift(msg); state.adjLog=state.adjLog.slice(0,40); save("ft30_state", state); }
+function logAdj(msg){ state.adjLog.unshift(msg); state.adjLog=state.adjLog.slice(0,40); save("ft30b_state", state); }
 function adapt(i){
   const l = logs[i]||{}; const rpe = Number(l.rpe); const hr = Number(l.avgHr);
   const p = planFor(i);
@@ -176,7 +181,7 @@ function adapt(i){
     if (under && state.longMin<90){ state.longMin+=10; logAdj(fmt(dayDate(i))+": long session felt easy → future long sessions up to "+state.longMin+" min."); }
     if (over && state.longMin>40){ state.longMin-=10; logAdj(fmt(dayDate(i))+": long session felt hard → trimmed to "+state.longMin+" min."); }
   }
-  save("ft30_state", state);
+  save("ft30b_state", state);
 }
 function reschedule(){
   for (let i=0;i<27;i++){
@@ -186,7 +191,7 @@ function reschedule(){
     if (makeup.includes(i)) continue;
     for (let j=i+1;j<27;j++){
       if (!planFor(j).work && !makeup.includes(j)){
-        makeup.push(j); save("ft30_makeup", makeup);
+        makeup.push(j); save("ft30b_makeup", makeup);
         logAdj("Missed "+fmt(d)+" ("+p.title+") → rescheduled to "+fmt(dayDate(j))+".");
         break;
       }
@@ -199,7 +204,7 @@ function upsertRhr(entry){
   const ix=rhr.findIndex(r=>r.date===entry.date);
   if(ix>=0) rhr[ix]={...rhr[ix],...entry}; else rhr.push(entry);
   rhr.sort((a,b)=>new Date(a.date)-new Date(b.date));
-  rhr=rhr.slice(-90); save("ft30_rhr",rhr);
+  rhr=rhr.slice(-90); save("ft30b_rhr",rhr);
 }
 function addRhr(){
   const inp=document.getElementById("rhrInput"), v=Number(inp.value);
@@ -262,12 +267,13 @@ function renderAll(){
   const pastMs = today.getTime() - state.start;
   const todayIdx = (pastMs>=0 && pastMs<30*DAY_MS) ? Math.floor(pastMs/DAY_MS) : -1;
   for(let i=0;i<30;i++){
+    if (i%7===0){ const h=document.createElement("div"); h.className="wk"; h.innerHTML="Week "+(i/7+1)+"<span>"+phase(i).name+" · "+fmt(dayDate(i))+" – "+fmt(dayDate(Math.min(i+6,29)))+"</span>"; planEl.appendChild(h); }
     const p=planFor(i), d=dayDate(i), l=logs[i]||{}, doneB=!!(logs[i]&&logs[i].duration);
     const isToday=i===todayIdx, isPast=d<today;
     const missed = p.work && isPast && !doneB && !makeup.includes(i);
     const ph=phase(i);
     const c=document.createElement("div");
-    c.className="card"+(isToday?" today":"")+(doneB?" done":"");
+    c.className="card day"+(isToday?" today":"")+(doneB?" done":"")+((isPast&&!isToday)?" past":"");
     c.innerHTML=`
       <div class="row">
         ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:20px"></span>'}
@@ -287,20 +293,22 @@ function renderAll(){
   }
   planEl.querySelectorAll(".chk").forEach(cb=>cb.addEventListener("change",e=>{
     const i=+e.target.dataset.i; logs[i]=logs[i]||{};
-    logs[i].checked=e.target.checked; save("ft30_logs",logs);
+    logs[i].checked=e.target.checked; save("ft30b_logs",logs);
     if (logs[i].duration) adapt(i);
     renderAll();
   }));
   planEl.querySelectorAll("input[data-i]").forEach(inp=>inp.addEventListener("input",e=>{
     const i=+e.target.dataset.i, f=e.target.dataset.f;
-    logs[i]=logs[i]||{}; logs[i][f]=e.target.value; save("ft30_logs",logs);
+    logs[i]=logs[i]||{}; logs[i][f]=e.target.value; save("ft30b_logs",logs);
     if (logs[i].duration) adapt(i);
     renderStats(); renderAdj();
   }));
   const last=rhr[rhr.length-1];
   if(last&&last.bpm>=72) document.getElementById("rhrNote").innerHTML='<span style="color:var(--warn)">Latest resting HR ('+last.bpm+' bpm) is high vs your 60-70 baseline — go easy today.</span>';
   renderStats(); renderRhr();
+  if (firstRender){ firstRender=false; const t=document.querySelector(".day.today")||document.querySelector(".day:not(.past)"); if(t) t.scrollIntoView({block:"center"}); }
 }
+let firstRender=true;
 function renderAdj(){
   document.getElementById("adjLog").innerHTML = state.adjLog.length ? state.adjLog.map(m=>"<div>"+m+"</div>").join("") : "";
 }
