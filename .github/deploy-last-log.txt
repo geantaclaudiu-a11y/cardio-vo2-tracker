@@ -1,0 +1,6 @@
+===== 1. Cloudflare token check =====
+account_id=d51d86ea13edc383956f9d6a8a14d982
+===== 2. KV namespace lookup =====
+kv_namespace_id=3a7610fcb1af4890a32281b2c78e5d57
+===== 3. wrangler config =====
+FATAL: WITHINGS_ENV secret not set
