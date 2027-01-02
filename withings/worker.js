@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v14)
+ * Withings sync service for Cardio & VO2 (v15)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -13,6 +13,9 @@ const CORS = {
 const AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2";
 const TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2";
 const API = "https://wbsapi.withings.net";
+const VERSION = "v15";
+const DAY = 86400;
+const TIMEZONE = "America/New_York";
 const SCOPES = "user.info,user.metrics,user.activity,user.sleepevents";
 // Sync lock: accepts the sync token by SHA-256 fingerprint (no dependency on dashboard/secret values)
 const SYNC_TOKEN_HASHES = ["4bf7d958552c50040bf6f246d509711f61e40216c43c4fe427fbce961403bb36", "8660a85cc1562d63e6c350a48e6a37ba077d0b0bcdcdbfcb7a76c8f3e933cdd9"];
@@ -26,8 +29,28 @@ function jok(data) {
 function txt(s) {
   return new Response(s, { headers: { ...CORS, "Content-Type": "text/plain" } });
 }
-function isoDay(sec) { return new Date(sec * 1000).toISOString().slice(0, 10); }
-function ymd(d) { return d.toISOString().slice(0, 10); }
+function isoDay(sec) {
+  const d = new Date(sec * 1000);
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+    const get = (type) => (parts.find((p) => p.type === type) || {}).value;
+    return `${get("year")}-${get("month")}-${get("day")}`;
+  } catch (e) { return d.toISOString().slice(0, 10); }
+}
+function ymd(d) { return isoDay(Math.floor(d.getTime() / 1000)); }
+function hourInTimezone(sec) {
+  try { return Number(new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, hour: "2-digit", hourCycle: "h23" }).format(new Date(sec * 1000))); }
+  catch (e) { return new Date(sec * 1000).getUTCHours(); }
+}
+function minuteInTimezone(sec) {
+  try { return Number(new Intl.DateTimeFormat("en-US", { timeZone: TIMEZONE, minute: "2-digit" }).format(new Date(sec * 1000))); }
+  catch (e) { return new Date(sec * 1000).getUTCMinutes(); }
+}
+function isLocalSyncTime(sec) {
+  const hour = hourInTimezone(sec), minute = minuteInTimezone(sec);
+  return minute === 0 && (hour === 9 || hour === 22);
+}
+function nightDay(sec) { const t = unix(sec); return t ? isoDay(t - (hourInTimezone(t) < 12 ? DAY : 0)) : ""; }
 function cfg(env) {
   return {
     client_id: (env.WITHINGS_CLIENT_ID || "").trim(),
@@ -79,40 +102,187 @@ async function getTokens(env) {
   return t;
 }
 
-const CACHE_KEY = "cache:measurements";
-const CACHE_MAX_AGE = 11 * 3600; // seconds; crons run 4x/day
+const CACHE_KEY = "cache:measurements:v15";
+const CACHE_MAX_AGE = 11 * 3600; // seconds; four UTC triggers are filtered to two Eastern syncs
+
+
+// ---------- normalization helpers (Withings mixes arrays, objects and epoch/date strings) ----------
+function num(v, fallback = 0) { const x = Number(v); return Number.isFinite(x) ? x : fallback; }
+function unix(v) { if (typeof v === "string" && v.trim() && !Number.isFinite(Number(v))) { const parsed = Date.parse(v); if (Number.isFinite(parsed)) return Math.floor(parsed / 1000); } let x = num(v); if (x > 1e12) x = Math.floor(x / 1000); return x; }
+function dayString(v) {
+  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const t = unix(v);
+  return t ? isoDay(t) : "";
+}
+function rows(series) {
+  if (!series) return [];
+  if (Array.isArray(series)) return series.flatMap((value) => Array.isArray(value) ? rows(value) : [{ key: "", value }]);
+  if (typeof series === "object") return Object.entries(series).flatMap(([key, value]) => Array.isArray(value) ? value.map((v) => ({ key, value: v })) : [{ key, value }]);
+  return [];
+}
+function pick(s, d, names, fallback = 0) {
+  for (const k of names) {
+    if (s && s[k] !== undefined && s[k] !== null && s[k] !== "") return s[k];
+    if (d && d[k] !== undefined && d[k] !== null && d[k] !== "") return d[k];
+  }
+  return fallback;
+}
+function extractSamples(s, d, names, fallbackTs) {
+  const raw = pick(s, d, names, null);
+  if (raw === null || raw === undefined) return [];
+  const base = unix(pick(s, d, ["startdate", "start", "date"], 0)) || unix(fallbackTs);
+  const one = (v, ts) => {
+    if (Array.isArray(v)) return v.flatMap((x, i) => one(x, ts + i * 60));
+    if (v && typeof v === "object") {
+      const ownTs = unix(pick(v, {}, ["startdate", "timestamp", "date", "ts", "time"], 0)) || ts;
+      const vv = pick(v, {}, ["value", "avg", "hr", "heart_rate"], null);
+      if (vv !== null && typeof vv !== "object") { const x = Number(vv); return Number.isFinite(x) ? [{ h: ownTs, value: x }] : []; }
+      // Some endpoints return {epoch: value} or {epoch: {value}} nested maps.
+      return Object.entries(v).filter(([k]) => !/^(startdate|enddate|start|end|date|ts|timestamp|time|state|duration|category|id|deviceid|model|model_id)$/.test(k)).flatMap(([k, x]) => one(x, unix(k) || ownTs));
+    }
+    const x = Number(v);
+    return Number.isFinite(x) ? [{ h: ts, value: x }] : [];
+  };
+  if (typeof raw === "object" && !Array.isArray(raw) && raw.value !== undefined) return one(raw, base);
+  if (Array.isArray(raw)) return raw.flatMap((v, i) => one(v, unix(pick(v, {}, ["startdate", "timestamp", "date", "ts", "time"], 0)) || base + i * 60));
+  if (typeof raw === "object") return Object.entries(raw).flatMap(([k, v]) => one(v, unix(pick(v, {}, ["startdate", "timestamp", "date", "ts", "time"], 0)) || unix(k) || base));
+  return one(raw, base);
+}
+function addHour(hours, ts, value) {
+  const t = unix(ts), v = num(value);
+  if (!t || !Number.isFinite(v)) return;
+  const h = Math.floor(t / 3600) * 3600;
+  if (!hours[h]) hours[h] = { h, n: 0, sum: 0, min: 999, max: 0 };
+  const o = hours[h]; o.n++; o.sum += v; o.min = Math.min(o.min, v); o.max = Math.max(o.max, v);
+}
+function finalizeHours(hours) {
+  return Object.values(hours).map((o) => ({ h: o.h, avg: Math.round(o.sum / o.n), min: Math.round(o.min), max: Math.round(o.max), n: o.n })).sort((a, b) => a.h - b.h);
+}
+function uniqueSamples(list, source) {
+  const map = new Map();
+  (list || []).forEach((v) => { const h = unix(v.h), value = Number(v.value); if (!h || !Number.isFinite(value)) return; const s = v.source || source; map.set(`${h}:${s}:${value}`, { h, value, source: s }); });
+  return [...map.values()].sort((a, b) => a.h - b.h).slice(-1200);
+}
+function normalizeSleep(day, v) {
+  return {
+    date: day,
+    sleep: Math.round(num(v.sleep !== undefined ? v.sleep : v.min)),
+    hrMin: Math.round(num(v.hrMin)), hrAvg: Math.round(num(v.hrAvg)), hrMax: Math.round(num(v.hrMax)),
+    deep: Math.round(num(v.deep)), light: Math.round(num(v.light)), rem: Math.round(num(v.rem)), wake: Math.round(num(v.wake)),
+    eff: Math.round(num(v.eff)), bed: Math.round(num(v.bed)),
+    latency: Math.round(num(v.latency)), waso: Math.round(num(v.waso)),
+    rmssd: Math.round(num(v.rmssd) * 10) / 10,
+    start: unix(v.start), end: unix(v.end),
+  };
+}
+function mergeSleep(a, b) {
+  const out = { ...a, ...b };
+  for (const k of ["sleep", "deep", "light", "rem", "wake", "hrMin", "hrAvg", "hrMax", "eff", "bed", "latency", "waso", "rmssd"]) {
+    if (!num(out[k]) && num(a[k])) out[k] = a[k];
+  }
+  out.start = unix(b.start) || unix(a.start); out.end = unix(b.end) || unix(a.end);
+  return out;
+}
+function assemblePayload(parts) {
+  const meas = parts.meas || { rhr: {}, weight: {}, metrics: [] };
+  const sleep = {};
+  const raw = parts.rawSleep || {};
+  (raw.nights || []).forEach((v) => { const r = normalizeSleep(v.date, v); sleep[r.date] = mergeSleep(sleep[r.date] || {}, r); });
+  const sleepRows = Array.isArray(parts.sleep) ? parts.sleep.map((v) => ({ key: v.date, value: v })) : Object.entries(parts.sleep || {}).map(([key, value]) => ({ key, value }));
+  sleepRows.forEach(({ key, value }) => { const day = dayString(value.date || key); if (!day) return; const r = normalizeSleep(day, value); sleep[day] = mergeSleep(sleep[day] || {}, r); });
+
+  const hrv = {};
+  const addHrv = (day, value) => { const d = dayString(day), v = num(value); if (d && v > 5) hrv[d] = v; };
+  (raw.hrv || []).forEach((v) => addHrv(v.date, v.rmssd));
+  (parts.hrv || []).forEach((v) => addHrv(v.date, v.rmssd));
+  Object.values(sleep).forEach((v) => { if (v.rmssd > 5) addHrv(v.date, v.rmssd); });
+
+  const stepRows = Array.isArray(parts.steps) ? parts.steps.map((v) => ({ key: v.date, value: v })) : Object.entries(parts.steps || {}).map(([key, value]) => ({ key, value }));
+  const steps = stepRows.map(({ key, value: s }) => {
+    const activeSec = num(s.activeSec !== undefined ? s.activeSec : s.active);
+    const activeMin = activeSec ? Math.round(activeSec / 60) : Math.round(num(s.activeMin));
+    return {
+      date: dayString(s.date || key), steps: Math.round(num(s.steps)), meters: Math.round(num(s.meters !== undefined ? s.meters : s.distance)),
+      kcal: Math.round(num(s.kcal !== undefined ? s.kcal : s.calories)), totKcal: Math.round(num(s.totKcal !== undefined ? s.totKcal : s.totalcalories)),
+      activeSec: Math.round(activeSec), activeMin,
+      softMin: Math.round(num(s.softMin !== undefined ? s.softMin : num(s.soft) / 60)),
+      moderateMin: Math.round(num(s.moderateMin !== undefined ? s.moderateMin : num(s.moderate) / 60)),
+      intenseMin: Math.round(num(s.intenseMin !== undefined ? s.intenseMin : num(s.intense) / 60)),
+      elevation: Math.round(num(s.elevation)), hrAvg: Math.round(num(s.hrAvg !== undefined ? s.hrAvg : s.hr_average)),
+      hrMin: Math.round(num(s.hrMin !== undefined ? s.hrMin : s.hr_min)), hrMax: Math.round(num(s.hrMax !== undefined ? s.hrMax : s.hr_max)),
+      hrZones: s.hrZones || null,
+    };
+  }).filter((v) => v.date).sort((a, b) => a.date.localeCompare(b.date));
+
+  const workoutMap = {};
+  (parts.workouts || []).forEach((w) => { const id = String(w.id || `${w.start || w.date}:${w.category}:${w.duration}`); workoutMap[id] = { ...w, id }; });
+  const intra = parts.intraday && !Array.isArray(parts.intraday) ? parts.intraday : { hours: parts.intraday || [], samples: [], metrics: {} };
+  const hourMap = {}, sleepHourMap = {};
+  const mergeHours = (target, list) => (list || []).forEach((o) => {
+    const h = unix(o.h); if (!h) return;
+    const count = Math.max(1, num(o.n, 1)), avg = num(o.avg), mn = num(o.min, avg), mx = num(o.max, avg);
+    if (!target[h]) target[h] = { h, n: 0, sum: 0, min: 999, max: 0 };
+    const x = target[h]; x.n += count; x.sum += avg * count; x.min = Math.min(x.min, mn); x.max = Math.max(x.max, mx);
+  });
+  mergeHours(hourMap, intra.hours); mergeHours(sleepHourMap, raw.hours);
+  const samples = uniqueSamples(intra.samples || [], "intraday");
+  const sleepSamples = uniqueSamples(raw.samples || [], "sleep");
+  // Prefer buckets rebuilt from deduplicated samples when both forms are present.
+  // This keeps repeated API responses from inflating n/averages, while retaining
+  // older aggregate-only buckets that have no raw samples in the payload.
+  const replaceWithSampleBuckets = (target, list) => {
+    const rebuilt = {};
+    list.forEach((x) => addHour(rebuilt, x.h, x.value));
+    Object.entries(rebuilt).forEach(([h, value]) => { target[h] = value; });
+  };
+  replaceWithSampleBuckets(hourMap, samples);
+  replaceWithSampleBuckets(sleepHourMap, sleepSamples);
+  const partial = [...(parts.partial || [])];
+  (raw.errors || []).forEach((e) => partial.push("rawSleep: " + String(e).slice(0, 160)));
+  (intra.errors || []).forEach((e) => partial.push("intraday: " + String(e).slice(0, 160)));
+  const cleanMetrics = (source) => Object.fromEntries(Object.entries(source || {}).map(([k, vals]) => [k, uniqueSamples(vals, k).map((v) => ({ h: v.h, value: v.value }))]).filter(([, vals]) => vals.length));
+  const intradayMetrics = cleanMetrics(intra.metrics), sleepMetrics = cleanMetrics(raw.metrics);
+  return {
+    version: VERSION,
+    generatedAt: Math.floor(Date.now() / 1000),
+    rhr: Object.entries(meas.rhr || {}).map(([date, v]) => ({ date, bpm: v.v })).sort((a, b) => a.date.localeCompare(b.date)),
+    weight: Object.entries(meas.weight || {}).map(([date, v]) => ({ date, weight: v.v })).sort((a, b) => a.date.localeCompare(b.date)),
+    measures: meas.metrics || parts.measures || [],
+    devices: parts.devices || [],
+    sleep: Object.values(sleep).filter((v) => v.date).sort((a, b) => a.date.localeCompare(b.date)),
+    steps,
+    workouts: Object.values(workoutMap).sort((a, b) => num(a.start || a.date) - num(b.start || b.date)),
+    hrv: Object.entries(hrv).map(([date, rmssd]) => ({ date, rmssd })).sort((a, b) => a.date.localeCompare(b.date)),
+    intraday: finalizeHours(hourMap),
+    sleepIntraday: finalizeHours(sleepHourMap),
+    intradaySamples: samples,
+    sleepSamples,
+    intradayMetrics,
+    sleepMetrics,
+    partial,
+  };
+}
 
 async function buildPayload(env) {
-  const days = 90;
-  const startSec = Math.floor(Date.now() / 1000) - days * 86400;
+  const now = Math.floor(Date.now() / 1000);
+  const startSec = now - 90 * DAY;
   const tokens = await getTokens(env);
-  const parts = {};
-  const partial = [];
+  const parts = { partial: [] };
   const tasks = [
-    ["meas", () => fetchMeasures(tokens, startSec)],
-    ["sleep", () => fetchSleep(tokens, startSec)],
-    ["steps", () => fetchSteps(tokens, Math.floor(Date.now() / 1000) - 7 * 86400)],
-    ["workouts", () => fetchWorkouts(tokens, Math.floor(Date.now() / 1000) - 30 * 86400)],
-    ["hrv", () => fetchHrv(tokens, Math.floor(Date.now() / 1000) - 7 * 86400)],
+    ["meas", () => fetchMeasures(tokens, startSec, now)],
+    ["sleep", () => fetchSleep(tokens, startSec, now)],
+    ["steps", () => fetchSteps(tokens, startSec, now, true)],
+    ["workouts", () => fetchWorkouts(tokens, startSec, now, true)],
+    ["rawSleep", () => fetchSleepRaw(tokens, now - 3 * DAY, now)],
     ["intraday", () => fetchIntraday(tokens, 2)],
+    ["devices", () => fetchDevices(tokens)],
   ];
   const results = await Promise.allSettled(tasks.map(([, fn]) => fn()));
   results.forEach((r, i) => {
     if (r.status === "fulfilled") parts[tasks[i][0]] = r.value;
-    else partial.push(tasks[i][0] + ": " + String(r.reason && r.reason.message || r.reason).slice(0, 120));
+    else parts.partial.push(tasks[i][0] + ": " + String(r.reason && r.reason.message || r.reason).slice(0, 160));
   });
-  const meas = parts.meas || { rhr: {}, weight: {} };
-  const sleep = parts.sleep || {};
-  return {
-    rhr: Object.entries(meas.rhr).map(([date, v]) => ({ date: date, bpm: v.v })),
-    weight: Object.entries(meas.weight).map(([date, v]) => ({ date: date, weight: v.v })),
-    sleep: Object.entries(sleep).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0, deep: v.deep || 0, light: v.light || 0, rem: v.rem || 0, wake: v.wake || 0, eff: v.eff || 0, bed: v.bed || 0, start: v.start || 0, end: v.end || 0 })),
-    steps: Object.entries(parts.steps || {}).map(([date, s]) => ({ date: date, steps: s.steps || 0, meters: s.meters || 0, kcal: s.kcal || 0, totKcal: s.totKcal || 0, activeMin: s.activeMin || 0 })),
-    workouts: parts.workouts || [],
-    hrv: parts.hrv || [],
-    intraday: parts.intraday || [],
-    partial: partial,
-  };
+  return assemblePayload(parts);
 }
 
 async function cachedPayload(env) {
@@ -120,186 +290,280 @@ async function cachedPayload(env) {
   if (raw) {
     try {
       const c = JSON.parse(raw);
-      if (c.t > Date.now() / 1000 - CACHE_MAX_AGE && !(c.d && c.d.partial && c.d.partial.length)) return c.d;
+      if (c.t > Date.now() / 1000 - CACHE_MAX_AGE && c.d && c.d.version === VERSION && !(c.d.partial && c.d.partial.length)) return c.d;
     } catch (e) {}
   }
   return null;
 }
 
-// Body measurements: type 1 = weight (kg), type 11 = heart pulse (bpm)
+// Body measurements: request every available type, then keep the raw metrics as well as weight/RHR.
 async function fetchMeasures(tokens, startSec, endSec) {
   const d = await apiPost("/measure", new URLSearchParams({
-    action: "getmeas",
-    access_token: tokens.access_token,
-    meastype: "1,11",
-    startdate: String(startSec),
-    enddate: String(endSec || Math.floor(Date.now() / 1000)),
+    action: "getmeas", access_token: tokens.access_token,
+    startdate: String(startSec), enddate: String(endSec || Math.floor(Date.now() / 1000)),
   }), "Measure API");
-  const weight = {}, rhr = {};
-  ((d.body && d.body.measuregrps) || []).forEach((g) => {
-    (g.measures || []).forEach((m) => {
-      const val = m.value * Math.pow(10, m.unit);
-      const day = isoDay(g.date);
-      if (m.type === 1 && val > 20 && val < 400) {
-        if (!weight[day] || g.date >= weight[day].t) weight[day] = { t: g.date, v: Math.round(val * 10) / 10 };
+  const weight = {}, rhr = {}, metrics = [];
+  rows(d.body && d.body.measuregrps).forEach(({ value: g }) => {
+    rows(g && g.measures).forEach(({ value: m }) => {
+      if (!m || typeof m !== "object") return;
+      const val = num(m.value) * Math.pow(10, num(m.unit));
+      const ts = unix(g.date), day = dayString(g.date) || (ts ? isoDay(ts) : ""), type = num(m.type);
+      if (!day) return;
+      metrics.push({ date: day, ts, type, value: Math.round(val * 100) / 100, unit: num(m.unit) });
+      if (type === 1 && val > 20 && val < 400) {
+        if (!weight[day] || ts >= weight[day].t) weight[day] = { t: ts, v: Math.round(val * 10) / 10 };
       }
-      if (m.type === 11 && val > 30 && val < 130) {
-        if (!rhr[day] || g.date >= rhr[day].t) rhr[day] = { t: g.date, v: Math.round(val) };
+      if (type === 11 && val > 30 && val < 130) {
+        if (!rhr[day] || ts >= rhr[day].t) rhr[day] = { t: ts, v: Math.round(val) };
       }
     });
   });
-  return { weight, rhr };
+  return { weight, rhr, metrics };
 }
 
-// Sleep: v2/sleep getsummary, asleepduration = total sleep time in seconds
-async function fetchSleep(tokens, startSec, endSec) {
-  const d = await apiPost("/v2/sleep", new URLSearchParams({
-    action: "getsummary",
-    access_token: tokens.access_token,
-    data_fields: "asleepduration,sleepingduration,hr_min,deepsleepduration,lightsleepduration,remsleepduration,wakeupduration,sleep_efficiency,total_timeinbed",
-    startdateymd: ymd(new Date((startSec - 86400) * 1000)),
+async function sleepSummaryRequest(tokens, startSec, endSec, fields) {
+  return apiPost("/v2/sleep", new URLSearchParams({
+    action: "getsummary", access_token: tokens.access_token, data_fields: fields,
+    startdateymd: ymd(new Date((startSec - DAY) * 1000)),
     enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
   }), "Sleep API");
+}
+async function fetchSleep(tokens, startSec, endSec) {
+  const core = "asleepduration,sleepingduration,hr_min,deepsleepduration,lightsleepduration,remsleepduration,wakeupduration,sleep_efficiency,total_timeinbed";
+  const full = core + ",hr_average,hr_max,sleep_latency,durationtosleep,durationtowakeup,waso,out_of_bed_count,rmssd_start_avg,rmssd_end_avg,snoring,snoringepisodecount,apnea_hypopnea_index,breathing_disturbances_intensity,nb_rem_episodes";
+  let d;
+  try { d = await sleepSummaryRequest(tokens, startSec, endSec, full); }
+  catch (e) { d = await sleepSummaryRequest(tokens, startSec, endSec, core); }
   const sleep = {};
-  ((d.body && d.body.series) || []).forEach((s) => {
+  rows(d.body && d.body.series).forEach(({ key, value: s }) => {
     const data = s.data || {};
-    const sec = data.asleepduration || data.sleepingduration || 0;
-    if (sec > 600) {
-      const day = s.date || isoDay(s.startdate);
-      const min = Math.round(sec / 60);
-      const d2 = s.data || {};
-      const rec = {
-        min: min,
-        start: s.startdate || 0,
-        end: s.enddate || 0,
-        hrMin: Math.round(d2.hr_min || 0),
-        deep: Math.round((d2.deepsleepduration || 0) / 60),
-        light: Math.round((d2.lightsleepduration || 0) / 60),
-        rem: Math.round((d2.remsleepduration || 0) / 60),
-        wake: Math.round((d2.wakeupduration || 0) / 60),
-        eff: Math.round(d2.sleep_efficiency || 0),
-        bed: Math.round((d2.total_timeinbed || 0) / 60),
-      };
-      if (!sleep[day] || min > sleep[day].min) sleep[day] = rec;
-    }
+    const start = unix(pick(s, data, ["startdate", "start"], 0)) || unix(key);
+    const end = unix(pick(s, data, ["enddate", "end"], 0));
+    const duration = num(pick(s, data, ["asleepduration", "sleepingduration"], 0)) || Math.max(0, end - start);
+    if (duration <= 600) return;
+    const day = dayString(s.date || key || start); if (!day) return;
+    const rmssdStart = num(pick(s, data, ["rmssd_start_avg"], 0)), rmssdEnd = num(pick(s, data, ["rmssd_end_avg"], 0));
+    const rec = {
+      date: day, min: Math.round(duration / 60), start, end,
+      hrMin: Math.round(num(pick(s, data, ["hr_min"], 0))),
+      hrAvg: Math.round(num(pick(s, data, ["hr_average", "hr_avg"], 0))),
+      hrMax: Math.round(num(pick(s, data, ["hr_max"], 0))),
+      deep: Math.round(num(pick(s, data, ["deepsleepduration"], 0)) / 60),
+      light: Math.round(num(pick(s, data, ["lightsleepduration"], 0)) / 60),
+      rem: Math.round(num(pick(s, data, ["remsleepduration"], 0)) / 60),
+      wake: Math.round(num(pick(s, data, ["wakeupduration"], 0)) / 60),
+      eff: Math.round(num(pick(s, data, ["sleep_efficiency"], 0))),
+      bed: Math.round(num(pick(s, data, ["total_timeinbed"], 0)) / 60),
+      latency: Math.round(num(pick(s, data, ["sleep_latency", "durationtosleep"], 0)) / 60),
+      waso: Math.round(num(pick(s, data, ["waso"], 0)) / 60),
+      rmssd: (rmssdStart || rmssdEnd) ? Math.round(((rmssdStart + rmssdEnd) / ((rmssdStart && rmssdEnd) ? 2 : 1)) * 10) / 10 : 0,
+    };
+    if (!sleep[day] || rec.min > sleep[day].min) sleep[day] = rec;
   });
   return sleep;
 }
 
-// Daily steps: v2/measure getactivity
-async function fetchSteps(tokens, startSec, endSec) {
-  const d = await apiPost("/v2/measure", new URLSearchParams({
-    action: "getactivity",
-    access_token: tokens.access_token,
-    startdateymd: ymd(new Date(startSec * 1000)),
-    enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
-    data_fields: "steps,distance,calories,totalcalories,active",
-  }), "Activity API");
+// Daily activity. `active`, `soft`, `moderate`, and `intense` are seconds, not minutes.
+async function fetchSteps(tokens, startSec, endSec, extras = true) {
+  const core = "steps,distance,calories,totalcalories,active";
+  const full = core + ",elevation,soft,moderate,intense,hr_average,hr_min,hr_max,hr_zone_0,hr_zone_1,hr_zone_2,hr_zone_3";
+  const params = (fields) => new URLSearchParams({
+    action: "getactivity", access_token: tokens.access_token,
+    startdateymd: ymd(new Date(startSec * 1000)), enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
+    data_fields: fields,
+  });
+  let d = await apiPost("/v2/measure", params(core), "Activity API");
+  if (extras) { try { d = await apiPost("/v2/measure", params(full), "Activity extras API"); } catch (e) {} }
   const steps = {};
-  ((d.body && d.body.activities) || []).forEach((a) => {
-    steps[a.date] = {
-      steps: a.steps || 0,
-      meters: Math.round(a.distance || 0),
-      kcal: Math.round(a.calories || 0),
-      totKcal: Math.round(a.totalcalories || 0),
-      activeMin: Math.round(a.active || 0),
+  rows(d.body && d.body.activities).forEach(({ key, value: a }) => {
+    const day = dayString(a.date || key); if (!day) return;
+    steps[day] = {
+      steps: num(a.steps), meters: Math.round(num(a.distance)), kcal: Math.round(num(a.calories)), totKcal: Math.round(num(a.totalcalories)),
+      activeSec: Math.round(num(a.active)), activeMin: Math.round(num(a.active) / 60),
+      softMin: Math.round(num(a.soft) / 60), moderateMin: Math.round(num(a.moderate) / 60), intenseMin: Math.round(num(a.intense) / 60),
+      elevation: Math.round(num(a.elevation)), hrAvg: Math.round(num(a.hr_average)), hrMin: Math.round(num(a.hr_min)), hrMax: Math.round(num(a.hr_max)),
+      hrZones: [num(a.hr_zone_0), num(a.hr_zone_1), num(a.hr_zone_2), num(a.hr_zone_3)],
     };
   });
   return steps;
 }
 
-// Nightly HRV: /v2/sleep get, rmssd samples averaged per day
-async function fetchHrv(tokens, startSec, endSec) {
-  const d = await apiPost("/v2/sleep", new URLSearchParams({
-    action: "get",
-    access_token: tokens.access_token,
-    data_fields: "rmssd",
-    startdate: String(startSec),
-    enddate: String(endSec || Math.floor(Date.now() / 1000)),
-  }), "HRV API");
-  const hrv = {};
-  ((d.body && d.body.series) || []).forEach((s) => {
-    const rm = s.data && s.data.rmssd;
-    if (rm > 5) {
-      const day = s.date || isoDay(s.startdate);
-      if (!hrv[day]) hrv[day] = { n: 0, sum: 0 };
-      hrv[day].n++; hrv[day].sum += rm;
-    }
-  });
-  return Object.entries(hrv).map(([date, v]) => ({ date: date, rmssd: Math.round((v.sum / v.n) * 10) / 10 }));
-}
-
-// Intraday heart rate: v2/measure getintradayactivity, aggregated per hour
-async function fetchIntraday(tokens, days) {
-  const out = [];
-  let offset = 0, more = true, guard = 0;
-  const hours = {};
-  while (more && guard++ < 20) {
-    const d = await apiPost("/v2/measure", new URLSearchParams({
-      action: "getintradayactivity",
-      access_token: tokens.access_token,
-      startdate: String(Math.floor(Date.now() / 1000) - days * 86400),
-      enddate: String(Math.floor(Date.now() / 1000)),
-      data_fields: "heart_rate",
-      offset: String(offset),
-    }), "Intraday API");
-    const b = d.body || {};
-    let series = [];
-    if (b.series) series = Array.isArray(b.series) ? b.series : [b.series];
-    series.forEach((s) => {
-      const hr = (s.data && s.data.heart_rate) || 0;
-      if (hr > 30 && s.startdate) {
-        const hk = Math.floor(s.startdate / 3600) * 3600;
-        if (!hours[hk]) hours[hk] = { h: hk, n: 0, sum: 0, min: 999, max: 0 };
-        const o = hours[hk];
-        o.n++; o.sum += hr;
-        if (hr < o.min) o.min = hr;
-        if (hr > o.max) o.max = hr;
-      }
-    });
-    more = b.more === true || b.more === 1;
-    offset = b.offset || 0;
+// Raw sleep is optional and device/plan dependent. Query in 24-hour windows; never let it block summary sync.
+async function fetchSleepRaw(tokens, startSec, endSec) {
+  const nights = {}, hrvMap = {}, hours = {}, samples = [], metrics = {}, errors = [], seen = new Set(), seenHr = new Set();
+  const end = endSec || Math.floor(Date.now() / 1000);
+  let calls = 0;
+  for (let cs = Math.floor(startSec / DAY) * DAY; cs < end && calls < 5; cs += DAY) {
+    const from = cs - 12 * 3600, to = Math.min(cs + 12 * 3600, end);
+    if (to <= from) continue;
+    calls++;
+    try {
+      const d = await apiPost("/v2/sleep", new URLSearchParams({
+        action: "get", access_token: tokens.access_token, data_fields: "hr,rr,snoring,sdnn_1,rmssd,mvt_score",
+        startdate: String(from), enddate: String(to),
+      }), "Sleep series API");
+      rows(d.body && d.body.series).forEach(({ key, value: s }) => {
+        const data = s.data || {};
+        const start = unix(pick(s, data, ["startdate", "start"], 0)) || unix(key);
+        const finish = unix(pick(s, data, ["enddate", "end"], 0)) || start + num(pick(s, data, ["duration"], 0));
+        if (!start) return;
+        const state = num(pick(s, data, ["state"], -1));
+        const day = nightDay(start); if (!day) return;
+        const sig = `${start}:${finish}:${state}`; if (seen.has(sig)) return; seen.add(sig);
+        const rec = nights[day] || (nights[day] = { date: day, start, end: finish, sleepSec: 0, deepSec: 0, lightSec: 0, remSec: 0, wakeSec: 0, hrValues: [] });
+        rec.start = Math.min(rec.start || start, start); rec.end = Math.max(rec.end || finish, finish);
+        const duration = Math.max(0, finish - start);
+        if (state === 0) rec.wakeSec += duration;
+        else if (state === 1) { rec.lightSec += duration; rec.sleepSec += duration; }
+        else if (state === 2) { rec.deepSec += duration; rec.sleepSec += duration; }
+        else if (state === 3) { rec.remSec += duration; rec.sleepSec += duration; }
+        extractSamples(s, data, ["hr", "heart_rate"], start).forEach((x) => {
+          if (x.value < 30 || x.value > 220 || !x.h) return;
+          const h = unix(x.h), hrKey = `${h}:${x.value}`;
+          if (seenHr.has(hrKey)) return; seenHr.add(hrKey);
+          rec.hrValues.push(x.value); addHour(hours, h, x.value); samples.push({ h, value: x.value, source: "sleep" });
+        });
+        extractSamples(s, data, ["rmssd"], start).forEach((x) => {
+          if (x.value <= 5 || x.value > 300) return;
+          if (!hrvMap[day]) hrvMap[day] = [];
+          hrvMap[day].push(x.value);
+          if (!metrics.rmssd) metrics.rmssd = [];
+          metrics.rmssd.push({ h: x.h, value: x.value });
+        });
+        [["rr", ["rr"]], ["snoring", ["snoring"]], ["sdnn_1", ["sdnn_1"]], ["mvt_score", ["mvt_score"]]].forEach(([name, fields]) => {
+          extractSamples(s, data, fields, start).forEach((x) => {
+            if (!x.h || !Number.isFinite(x.value)) return;
+            if (!metrics[name]) metrics[name] = [];
+            metrics[name].push({ h: x.h, value: x.value });
+          });
+        });
+      });
+    } catch (e) { errors.push(String(e.message || e).slice(0, 120)); }
   }
-  return Object.values(hours).map((o) => ({ h: o.h, avg: Math.round(o.sum / o.n), min: o.min, max: o.max })).sort((a, b2) => a.h - b2.h);
+  const nightOut = Object.values(nights).map((r) => ({
+    date: r.date, sleep: Math.round(r.sleepSec / 60), start: r.start, end: r.end,
+    deep: Math.round(r.deepSec / 60), light: Math.round(r.lightSec / 60), rem: Math.round(r.remSec / 60), wake: Math.round(r.wakeSec / 60),
+    hrMin: r.hrValues.length ? Math.round(Math.min(...r.hrValues)) : 0,
+    hrAvg: r.hrValues.length ? Math.round(r.hrValues.reduce((a, b) => a + b, 0) / r.hrValues.length) : 0,
+    hrMax: r.hrValues.length ? Math.round(Math.max(...r.hrValues)) : 0,
+  })).filter((r) => r.sleep > 10 || r.wake > 10 || r.hrAvg);
+  const hrv = Object.entries(hrvMap).map(([date, vals]) => ({ date, rmssd: Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 }));
+  Object.keys(metrics).forEach((k) => { metrics[k] = metrics[k].slice(-800); });
+  return { nights: nightOut, hrv, hours: finalizeHours(hours), samples: samples.slice(-800), metrics, errors };
+}
+async function fetchHrv(tokens, startSec, endSec) {
+  const end = endSec || Math.floor(Date.now() / 1000);
+  return (await fetchSleepRaw(tokens, Math.max(startSec, end - 5 * DAY), end)).hrv;
 }
 
-// Workouts: v2/measure getworkouts (paginated)
-async function fetchWorkouts(tokens, startSec, endSec) {
+// Intraday activity is limited to 24 hours per request and series is commonly an object keyed by epoch.
+async function fetchIntraday(tokens, days) {
+  const hours = {}, samples = [], metrics = {}, errors = [], seenHr = new Set();
+  const end = Math.floor(Date.now() / 1000), start = end - days * DAY;
+  const process = (d) => {
+    rows(d.body && d.body.series).forEach(({ key, value: s }) => {
+      const data = s.data && typeof s.data === "object" ? s.data : {};
+      const base = unix(pick(s, data, ["startdate", "start", "date"], 0)) || unix(key);
+      const definitions = [
+        ["heart_rate", ["heart_rate", "hr"]], ["spo2_auto", ["spo2_auto"]], ["rmssd", ["rmssd"]],
+        ["sdnn1", ["sdnn1", "sdnn_1"]], ["hrv_quality", ["hrv_quality"]], ["rr", ["rr"]],
+        ["core_body_temperature", ["core_body_temperature"]], ["chest_movement_rate", ["chest_movement_rate"]],
+        ["steps", ["steps"]], ["distance", ["distance"]], ["calories", ["calories"]], ["duration", ["duration"]],
+        ["elevation", ["elevation"]], ["stroke", ["stroke"]], ["pool_lap", ["pool_lap"]],
+      ];
+      definitions.forEach(([name, fields]) => {
+        extractSamples(s, data, fields, base).forEach((x) => {
+          if (!x.h || !Number.isFinite(x.value)) return;
+          if (name === "heart_rate") {
+            if (x.value < 30 || x.value > 220) return;
+            const h = unix(x.h), hrKey = `${h}:${x.value}`;
+            if (seenHr.has(hrKey)) return; seenHr.add(hrKey);
+            addHour(hours, h, x.value); samples.push({ h, value: x.value, source: "intraday" });
+          } else {
+            if (!metrics[name]) metrics[name] = [];
+            metrics[name].push({ h: x.h, value: x.value });
+          }
+        });
+      });
+    });
+  };
+  for (let cs = start; cs < end; cs += DAY) {
+    const ce = Math.min(cs + DAY, end);
+    const params = (fields) => new URLSearchParams({ action: "getintradayactivity", access_token: tokens.access_token, startdate: String(cs), enddate: String(ce), data_fields: fields });
+    const call = async (fields, label) => {
+      try { process(await apiPost("/v2/measure", params(fields), label)); return true; }
+      catch (e) { errors.push(label + ": " + String(e.message || e).slice(0, 120)); return false; }
+    };
+    const coreOk = await call("heart_rate,steps,distance,calories,duration", "Intraday core API");
+    if (!coreOk) {
+      await call("heart_rate", "Intraday HR fallback API");
+      await call("steps,distance,calories,duration", "Intraday activity fallback API");
+    }
+    await call("elevation,stroke,pool_lap", "Intraday activity extras API");
+    await call("spo2_auto", "Intraday SpO2 API");
+    await call("rmssd,sdnn1,hrv_quality", "Intraday HRV API");
+    await call("core_body_temperature,rr,chest_movement_rate", "Intraday temperature/respiration API");
+  }
+  Object.keys(metrics).forEach((k) => { metrics[k] = uniqueSamples(metrics[k], k).slice(-500).map((v) => ({ h: v.h, value: v.value })); });
+  return { hours: finalizeHours(hours), samples: uniqueSamples(samples, "intraday").slice(-800), metrics, errors };
+}
+
+// Workouts keep top-level id/startdate/enddate/duration and also accept data.effduration.
+async function fetchWorkouts(tokens, startSec, endSec, extras = true) {
   const out = [];
+  const core = "calories,hr_average,hr_min,hr_max,steps,distance";
+  const full = core + ",effduration,elevation,intensity,hr_zone_0,hr_zone_1,hr_zone_2,hr_zone_3,spo2_average";
   let offset = 0, more = true, guard = 0;
   while (more && guard++ < 20) {
-    const d = await apiPost("/v2/measure", new URLSearchParams({
-      action: "getworkouts",
-      access_token: tokens.access_token,
-      startdateymd: ymd(new Date(startSec * 1000)),
-      enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
-      data_fields: "duration,calories,hr_average,hr_min,steps,distance",
-      offset: String(offset),
-    }), "Workouts API");
+    const params = (fields) => new URLSearchParams({
+      action: "getworkouts", access_token: tokens.access_token,
+      startdateymd: ymd(new Date(startSec * 1000)), enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
+      data_fields: fields, offset: String(offset),
+    });
+    let d = await apiPost("/v2/measure", params(core), "Workouts API");
+    if (extras) { try { d = await apiPost("/v2/measure", params(full), "Workouts extras API"); } catch (e) {} }
     const b = d.body || {};
-    let series = [];
-    if (b.series) series = Array.isArray(b.series) ? b.series : [b.series];
-    series.forEach((s) => {
+    const series = rows(b.series);
+    series.forEach(({ key, value: s }) => {
       const data = s.data || {};
+      const start = unix(pick(s, data, ["startdate", "start"], 0)) || unix(s.date) || unix(key);
+      const end = unix(pick(s, data, ["enddate", "end"], 0));
+      const duration = num(pick(s, data, ["duration", "effduration"], 0)) || Math.max(0, end - start);
+      const day = dayString(s.date || start);
+      const id = String(pick(s, data, ["id"], "") || `${start || day}:${num(s.category)}:${Math.round(duration)}:${num(pick(s, data, ["calories"], 0))}`);
       out.push({
-        id: (s.date * 100000) + (data.duration || 0),
-        category: s.category,
-        date: s.date,
-        duration: data.duration || 0,
-        calories: data.calories || 0,
-        hr: data.hr_average || 0,
-        hrMin: data.hr_min || 0,
-        steps: data.steps || 0,
+        id, category: num(s.category), date: start || (day ? Math.floor(Date.parse(day + "T12:00:00Z") / 1000) : 0), day,
+        start, end, duration: Math.round(duration),
+        calories: Math.round(num(pick(s, data, ["calories"], 0))),
+        hr: Math.round(num(pick(s, data, ["hr_average", "hr_avg"], 0))),
+        hrMin: Math.round(num(pick(s, data, ["hr_min"], 0))), hrMax: Math.round(num(pick(s, data, ["hr_max"], 0))),
+        steps: Math.round(num(pick(s, data, ["steps"], 0))), distance: Math.round(num(pick(s, data, ["distance", "manual_distance"], 0))),
+        elevation: Math.round(num(pick(s, data, ["elevation"], 0))), intensity: Math.round(num(pick(s, data, ["intensity"], 0))),
+        spo2: Math.round(num(pick(s, data, ["spo2_average"], 0))),
+        hrZones: [num(pick(s, data, ["hr_zone_0"], 0)), num(pick(s, data, ["hr_zone_1"], 0)), num(pick(s, data, ["hr_zone_2"], 0)), num(pick(s, data, ["hr_zone_3"], 0))],
       });
     });
     more = b.more === true || b.more === 1;
-    offset = b.offset || 0;
+    const nextOffset = num(b.offset, 0);
+    offset = nextOffset || offset + series.length;
+    if (!series.length) more = false;
   }
   return out;
 }
 
+async function fetchDevices(tokens) {
+  try {
+    const d = await apiPost("/v2/user", new URLSearchParams({ action: "getdevice", access_token: tokens.access_token }), "Devices API");
+    return rows(d.body && d.body.devices).map(({ value: x }) => ({ model: x.model || x.name || "Withings device", model_id: x.model_id || x.model || "", type: x.type || x.category || "", brand: x.brand || "Withings" }));
+  } catch (e) { return []; }
+}
+
 export default {
   async scheduled(event, env, ctx) {
+    // The wrangler config keeps four UTC triggers for DST coverage. Only the
+    // triggers that land at 09:00 or 22:00 in America/New_York may build data.
+    const scheduledSec = Math.floor((event && event.scheduledTime || Date.now()) / 1000);
+    if (!isLocalSyncTime(scheduledSec)) return;
     ctx.waitUntil((async () => {
       try {
         const d = await buildPayload(env);
@@ -369,7 +633,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v14 debug ==="];
+      const lines = ["=== withings-sync v15 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -384,8 +648,8 @@ export default {
       const tests = [
         ["measure (weight+rhr)", () => fetchMeasures(tokens, startSec).then((r) => Object.keys(r.rhr).length + " rhr, " + Object.keys(r.weight).length + " weight days")],
         ["sleep", () => fetchSleep(tokens, startSec).then((r) => Object.keys(r).length + " days")],
-        ["activity (steps)", () => fetchSteps(tokens, 7).then((r) => Object.keys(r).length + " days")],
-        ["workouts", () => fetchWorkouts(tokens, 30).then((r) => r.length + " workouts")],
+        ["activity (steps)", () => fetchSteps(tokens, Math.floor(Date.now() / 1000) - 7 * DAY).then((r) => Object.keys(r).length + " days")],
+        ["workouts", () => fetchWorkouts(tokens, Math.floor(Date.now() / 1000) - 30 * DAY).then((r) => r.length + " workouts")],
       ];
       for (const [name, fn] of tests) {
         try { report(true, name, await fn()); }
@@ -396,99 +660,79 @@ export default {
     }
 
     if (url.pathname === "/backfill") {
-      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
-        return jerr("Invalid or missing token", 401);
-      }
+      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) return jerr("Invalid or missing token", 401);
       try {
         if (!env.WITHINGS_KV) return jerr("KV binding missing", 500);
         const tokens = await getTokens(env);
         const to = parseInt(url.searchParams.get("to") || "0") || Math.floor(Date.now() / 1000);
         const years = Math.min(3, Math.max(1, parseInt(url.searchParams.get("years") || "2")));
-        const from = to - years * 365 * 86400;
-        const partial = [];
-        const measR = {}, measW = {}, slp = {}, stp = {}, wMap = {}, hrvMap = {};
-        const workouts = [];
-        const CHUNK = 180 * 86400;
+        const from = to - years * 365 * DAY;
+        const parts = { meas: { rhr: {}, weight: {}, metrics: [] }, sleep: {}, steps: {}, workouts: [], hrv: [], rawSleep: { nights: [], hrv: [], hours: [], samples: [], metrics: {}, errors: [] }, partial: [] };
+        const CHUNK = 180 * DAY;
         for (let cs = from; cs < to; cs += CHUNK) {
           const ce = Math.min(cs + CHUNK, to);
+          try { const r = await fetchMeasures(tokens, cs, ce); Object.assign(parts.meas.rhr, r.rhr); Object.assign(parts.meas.weight, r.weight); parts.meas.metrics.push(...r.metrics); }
+          catch (e) { parts.partial.push("measures " + ymd(new Date(cs * 1000))); }
+          try { const r = await fetchSleep(tokens, cs, ce); Object.entries(r).forEach(([day, v]) => { const rec = normalizeSleep(day, v); parts.sleep[day] = mergeSleep(parts.sleep[day] || {}, rec); }); }
+          catch (e) { parts.partial.push("sleep " + ymd(new Date(cs * 1000))); }
+          try { const r = await fetchSteps(tokens, cs, ce, false); Object.entries(r).forEach(([day, v]) => { if (!parts.steps[day] || num(v.steps) > num(parts.steps[day].steps)) parts.steps[day] = v; }); }
+          catch (e) { parts.partial.push("steps " + ymd(new Date(cs * 1000))); }
+          try { parts.workouts.push(...await fetchWorkouts(tokens, cs, ce, false)); }
+          catch (e) { parts.partial.push("workouts " + ymd(new Date(cs * 1000))); }
           try {
-            const r = await fetchMeasures(tokens, cs, ce);
-            Object.assign(measR, r.rhr); Object.assign(measW, r.weight);
-          } catch (e) { partial.push("measures " + ymd(new Date(cs * 1000))); }
-          try {
-            const r = await fetchSleep(tokens, cs, ce);
-            Object.entries(r).forEach(([d2, v]) => { if (!slp[d2] || v.min > slp[d2].min) slp[d2] = v; });
-          } catch (e) { partial.push("sleep " + ymd(new Date(cs * 1000))); }
-          try {
-            const r = await fetchSteps(tokens, cs, ce);
-            Object.entries(r).forEach(([d2, v]) => { if (!stp[d2] || (v.steps || 0) > (stp[d2].steps || 0)) stp[d2] = v; });
-          } catch (e) { partial.push("steps " + ymd(new Date(cs * 1000))); }
-          try {
-            const r = await fetchWorkouts(tokens, cs, ce);
-            r.forEach((w2) => { if (!wMap[w2.id]) { wMap[w2.id] = 1; workouts.push(w2); } });
-          } catch (e) { partial.push("workouts " + ymd(new Date(cs * 1000))); }
-          try {
-            const r = await fetchHrv(tokens, cs, ce);
-            r.forEach((h2) => { hrvMap[h2.date] = h2.rmssd; });
-          } catch (e) { partial.push("hrv " + ymd(new Date(cs * 1000))); }
+            const r = await fetchSleepRaw(tokens, Math.max(cs, ce - 3 * DAY), ce);
+            parts.rawSleep.nights.push(...r.nights); parts.rawSleep.hrv.push(...r.hrv); parts.rawSleep.hours.push(...r.hours); parts.rawSleep.samples.push(...r.samples); parts.hrv.push(...r.hrv);
+            Object.entries(r.metrics || {}).forEach(([k, vals]) => { (parts.rawSleep.metrics[k] || (parts.rawSleep.metrics[k] = [])).push(...vals); });
+            parts.rawSleep.errors.push(...(r.errors || []));
+          } catch (e) { parts.partial.push("hrv " + ymd(new Date(cs * 1000))); }
         }
-        return jok({
-          rhr: Object.entries(measR).map(([date, v]) => ({ date: date, bpm: v.v })),
-          weight: Object.entries(measW).map(([date, v]) => ({ date: date, weight: v.v })),
-          sleep: Object.entries(slp).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0, deep: v.deep || 0, light: v.light || 0, rem: v.rem || 0, wake: v.wake || 0, eff: v.eff || 0, bed: v.bed || 0, start: v.start || 0, end: v.end || 0 })),
-          steps: Object.entries(stp).map(([date, s]) => ({ date: date, steps: s.steps || 0, meters: s.meters || 0, kcal: s.kcal || 0, totKcal: s.totKcal || 0, activeMin: s.activeMin || 0 })),
-          workouts: workouts,
-          hrv: Object.entries(hrvMap).map(([date, rmssd]) => ({ date: date, rmssd: rmssd })),
-          partial: partial,
-        });
-      } catch (e) {
-        return jerr(e.message || "Backfill failed", 500);
-      }
+        return jok(assemblePayload(parts));
+      } catch (e) { return jerr(e.message || "Backfill failed", 500); }
     }
 
     // Plain-text sync report (counts only, no sensitive data)
     if (url.pathname === "/report") {
-      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
-        return jerr("Invalid or missing token", 401);
-      }
+      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) return jerr("Invalid or missing token", 401);
       try {
         if (!env.WITHINGS_KV) return txt("KV binding missing");
         const d = await buildPayload(env);
-        await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d: d }));
-        const cacheNote = "cache refreshed by this report";
+        await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d }));
         return txt([
-          "=== withings-sync v14 report ===",
+          "=== withings-sync " + VERSION + " report ===",
           "rhr days: " + d.rhr.length,
           "weight days: " + d.weight.length,
+          "body measures: " + d.measures.length,
+          "devices: " + d.devices.map((x) => x.model + " (model " + x.model_id + ")").join(", "),
           "sleep days: " + d.sleep.length,
           "step days: " + d.steps.length,
           "workouts: " + d.workouts.length,
+          "workouts with duration: " + d.workouts.filter((w) => w.duration > 0).length,
           "hrv nights: " + d.hrv.length,
           "intraday hours: " + d.intraday.length,
-          cacheNote,
+          "intraday samples: " + d.intradaySamples.length,
+          "sleep HR samples: " + (d.sleepSamples || []).length,
+          "intraday metric series: " + Object.keys(d.intradayMetrics || {}).join(", "),
+          "sleep metric series: " + Object.keys(d.sleepMetrics || {}).join(", "),
+          "cache refreshed by this report",
           "partial: " + (d.partial && d.partial.length ? d.partial.join(" | ") : "none"),
         ].join("\n"));
-      } catch (e) {
-        return txt("REPORT ERROR: " + (e.message || e));
-      }
+      } catch (e) { return txt("REPORT ERROR: " + (e.message || e)); }
     }
 
     if (url.pathname === "/api/measurements") {
-      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
-        return jerr("Invalid or missing token", 401);
-      }
+      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) return jerr("Invalid or missing token", 401);
       try {
         if (!env.WITHINGS_KV) return jerr("KV binding missing: add a binding named WITHINGS_KV, then Deploy", 500);
-        const cached = await cachedPayload(env);
+        const refresh = url.searchParams.get("refresh") === "1";
+        const cached = refresh ? null : await cachedPayload(env);
         if (cached) return jok(cached);
         const d = await buildPayload(env);
-        await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d: d }));
+        await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d }));
         return jok(d);
-      } catch (e) {
-        return jerr(e.message || "Sync failed", 500);
-      }
+      } catch (e) { return jerr(e.message || "Sync failed", 500); }
     }
 
-    return new Response("Withings sync service v14. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v15. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
+

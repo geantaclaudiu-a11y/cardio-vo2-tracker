@@ -282,23 +282,225 @@
   [data-theme=light] .heat div.h1 { background:#c8f0dd; } [data-theme=light] .heat div.h2 { background:#93e6c0; }
   [data-theme=light] .heat div.h3 { background:#34d399; } [data-theme=light] .heat div.h4 { background:#0d9488; }
 </style>
+
+<style id="v19-design-system">
+  :root {
+    --bg:#070b12; --card:#111a26; --card2:#0c141f; --line:rgba(148,163,184,.15);
+    --txt:#f1f5f9; --mut:#93a4b8; --acc:#5eead4; --acc2:#a7f3d0;
+    --grad:linear-gradient(135deg,#5eead4 0%,#60a5fa 52%,#a78bfa 100%);
+    --gradb:linear-gradient(135deg,#2dd4bf,#818cf8);
+    --ok:#5eead4; --warn:#fb7185; --blue:#60a5fa; --track:rgba(148,163,184,.12);
+    --soft:rgba(94,234,212,.09); --softTxt:#99f6e4; --softBrd:rgba(94,234,212,.25);
+    --bggrad:radial-gradient(ellipse at 15% -10%,rgba(45,212,191,.16),transparent 38%),radial-gradient(ellipse at 100% 12%,rgba(129,140,248,.13),transparent 34%),linear-gradient(180deg,#0a111c 0%,#070b12 58%,#080d16 100%);
+    --heroTxt:#f8fafc; --heroMut:#a7b8ca; --shadow:0 18px 50px rgba(0,0,0,.28);
+  }
+  [data-theme=light] {
+    --bg:#f3f6fb; --card:#ffffff; --card2:#f8fafc; --line:rgba(100,116,139,.18);
+    --txt:#172033; --mut:#64748b; --acc:#0f9f8f; --acc2:#0ea5a4;
+    --grad:linear-gradient(135deg,#0f9f8f 0%,#3b82f6 55%,#8b5cf6 100%);
+    --gradb:linear-gradient(135deg,#0d9488,#6366f1);
+    --ok:#0f9f8f; --warn:#e11d48; --blue:#2563eb; --track:#e9eef5;
+    --soft:#e9f8f5; --softTxt:#0f766e; --softBrd:#b8e7df;
+    --bggrad:radial-gradient(ellipse at 10% -10%,rgba(45,212,191,.18),transparent 38%),radial-gradient(ellipse at 100% 10%,rgba(129,140,248,.12),transparent 32%),linear-gradient(180deg,#f5f9fc 0%,#f3f6fb 70%);
+    --heroTxt:#172033; --heroMut:#64748b; --shadow:0 14px 34px rgba(51,65,85,.10);
+  }
+  html { background:var(--bg); scroll-behavior:smooth; }
+  body { background:var(--bggrad); background-attachment:fixed; color:var(--txt); max-width:600px; padding:0 0 34px; font-size:14px; line-height:1.45; }
+  .wrap { padding:0 15px; }
+  header { padding:20px 17px 13px; align-items:center; }
+  header .brand { display:flex; align-items:center; gap:11px; min-width:0; }
+  .brandmark { width:39px; height:39px; border-radius:13px; display:grid; place-items:center; flex:0 0 auto;
+    background:var(--grad); color:#08111d; font-size:.78rem; font-weight:900; letter-spacing:-.08em; box-shadow:0 8px 22px rgba(94,234,212,.2); }
+  h1 { font-size:1.12rem; line-height:1.15; letter-spacing:-.045em; color:var(--txt); }
+  h1 em { background:var(--grad); -webkit-background-clip:text; background-clip:text; }
+  .sub { font-size:.61rem; letter-spacing:.13em; text-transform:uppercase; color:var(--mut); margin-top:5px; font-weight:700; }
+  .header-actions { display:flex; gap:7px; align-items:center; }
+  .badge { background:rgba(148,163,184,.08); border:1px solid var(--line); color:var(--mut); font-size:.63rem; padding:7px 10px; box-shadow:none; }
+  .themeBtn { width:35px; height:35px; border-radius:12px; border:1px solid var(--line); background:rgba(148,163,184,.08); color:var(--txt); font-size:1rem; cursor:pointer; }
+  nav { top:8px; margin:0 15px 15px; padding:5px; gap:3px; border-radius:17px; background:color-mix(in srgb,var(--card) 88%,transparent); border:1px solid var(--line); box-shadow:0 10px 30px rgba(0,0,0,.18); }
+  nav button { color:var(--mut); font-size:.67rem; padding:9px 11px; border-radius:12px; gap:5px; transition:background .2s,color .2s,transform .2s; }
+  nav button:active { transform:scale(.96); }
+  nav button.on { color:#08111d; background:var(--grad); box-shadow:0 5px 16px rgba(94,234,212,.2); }
+  nav button .ic { font-size:.88rem; filter:grayscale(.15); }
+  h2 { color:var(--mut); font-size:.63rem; letter-spacing:.14em; margin:20px 5px 9px; font-weight:800; }
+  .card { position:relative; background:linear-gradient(145deg,color-mix(in srgb,var(--card) 96%,white 4%),var(--card2)); border:1px solid var(--line); border-radius:21px; padding:16px; margin-bottom:12px; box-shadow:var(--shadow); overflow:hidden; }
+  .card:after { content:""; position:absolute; inset:0; pointer-events:none; border-radius:inherit; background:linear-gradient(120deg,rgba(255,255,255,.035),transparent 35%); }
+  .card > * { position:relative; z-index:1; }
+  .muted { color:var(--mut); font-size:.74rem; line-height:1.55; }
+  .statline { color:var(--txt); font-size:.8rem; }
+  .statline b { color:var(--acc); }
+  label { color:var(--mut) !important; font-size:.65rem; letter-spacing:.02em; }
+  input[type=number], input[type=text], input.note { background:var(--track) !important; border:1px solid var(--line) !important; color:var(--txt) !important; border-radius:13px; padding:11px 12px; font-size:.8rem; }
+  input::placeholder { color:var(--mut) !important; opacity:.72; }
+  input:focus { outline:2px solid rgba(94,234,212,.28) !important; border-color:var(--acc) !important; }
+  button.primary { background:var(--grad); color:#08111d; border-radius:13px; box-shadow:0 7px 20px rgba(94,234,212,.18); font-size:.78rem; }
+  button.ghost { background:rgba(148,163,184,.07) !important; color:var(--txt) !important; border:1px solid var(--line) !important; border-radius:12px; box-shadow:none; font-size:.73rem; }
+  button.small { padding:9px 11px; }
+  .tiles { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:9px !important; }
+  .tile { min-height:82px; display:flex; flex-direction:column; justify-content:center; background:linear-gradient(145deg,rgba(94,234,212,.08),rgba(96,165,250,.035)),var(--card); border:1px solid var(--line); border-radius:17px; padding:12px 8px; box-shadow:none; }
+  .tile .v { font-size:1.28rem; letter-spacing:-.04em; background:var(--grad); -webkit-background-clip:text; background-clip:text; }
+  .tile .l { color:var(--mut); font-size:.55rem; letter-spacing:.1em; margin-top:5px; }
+  .bar { height:8px; background:var(--track); }
+  .bar > div { background:var(--grad); box-shadow:0 0 12px rgba(94,234,212,.25); }
+  .cell { background:var(--track); border-color:var(--line); border-radius:14px; }
+  .cell .n { color:var(--txt); }
+  .cell.done .n { color:#08111d; }
+  .cell.out { opacity:.18; }
+  .dow { color:var(--mut); }
+  .calhead .m { color:var(--txt); }
+  .calhead button { background:var(--track); color:var(--txt); border-color:var(--line); }
+  .sheet { background:var(--card) !important; color:var(--txt) !important; border-color:var(--line) !important; box-shadow:0 -20px 60px rgba(0,0,0,.4); }
+  .sheet .title, .sheet .det, .sheet .full, .sheet .muted { color:var(--txt); }
+  .sheet .muted, .sheet .det { color:var(--mut); }
+  .grab { background:var(--line); }
+  .zt { background:var(--track); color:var(--mut); border-color:var(--line); }
+  .ex, .bdg, .xbtn, .sciitem { background:var(--track) !important; border-color:var(--line) !important; color:var(--txt) !important; }
+  .exn, .exs2, .exh, .bdg .bn { color:var(--mut) !important; }
+  .full { background:var(--soft) !important; border-color:var(--softBrd) !important; color:var(--txt) !important; }
+  .full b { color:var(--acc) !important; }
+  .log { color:var(--mut); }
+  .toast { border-radius:15px; background:var(--grad); color:#08111d; box-shadow:0 12px 35px rgba(0,0,0,.3); }
+  svg text { fill:var(--mut) !important; }
+  svg [stroke="#eef1f6"], svg [stroke="#e5e8f0"] { stroke:var(--track) !important; }
+  /* Hero and bento primitives used by the new Today and Watch dashboards. */
+  .hero { position:relative; isolation:isolate; overflow:hidden; border:1px solid rgba(94,234,212,.22); border-radius:26px; padding:20px 18px 17px; margin:2px 0 13px;
+    background:radial-gradient(ellipse at 90% -20%,rgba(129,140,248,.35),transparent 52%),radial-gradient(ellipse at -10% 110%,rgba(45,212,191,.22),transparent 55%),linear-gradient(135deg,#122333,#111827 58%,#171a33);
+    box-shadow:0 20px 45px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.08); color:var(--heroTxt); }
+  [data-theme=light] .hero { background:radial-gradient(ellipse at 90% -20%,rgba(129,140,248,.2),transparent 52%),radial-gradient(ellipse at -10% 110%,rgba(45,212,191,.2),transparent 55%),linear-gradient(135deg,#e7f8f5,#eef2ff 60%,#f3efff); border-color:rgba(15,159,143,.2); box-shadow:0 15px 35px rgba(51,65,85,.12); }
+  .hero:before { content:""; position:absolute; width:180px; height:180px; right:-70px; top:-80px; border:1px solid rgba(255,255,255,.12); border-radius:50%; box-shadow:0 0 0 22px rgba(255,255,255,.025),0 0 0 44px rgba(255,255,255,.02); z-index:-1; }
+  .eyebrow { display:flex; align-items:center; gap:7px; color:var(--heroMut); font-size:.59rem; font-weight:800; letter-spacing:.15em; text-transform:uppercase; }
+  .live-dot { width:7px; height:7px; border-radius:50%; background:#5eead4; box-shadow:0 0 0 4px rgba(94,234,212,.12),0 0 14px #5eead4; display:inline-block; }
+  .hero h2 { color:var(--heroTxt); font-size:1.45rem; letter-spacing:-.055em; text-transform:none; margin:12px 0 5px; line-height:1.12; font-weight:800; }
+  .hero .hero-sub { color:var(--heroMut); font-size:.74rem; max-width:94%; line-height:1.5; }
+  .hero-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:17px; }
+  .hero-stat { padding:11px 9px; border:1px solid rgba(255,255,255,.1); background:rgba(255,255,255,.055); border-radius:15px; backdrop-filter:blur(8px); }
+  [data-theme=light] .hero-stat { background:rgba(255,255,255,.5); border-color:rgba(100,116,139,.14); }
+  .hero-stat .hv { color:var(--heroTxt); font-size:1.13rem; font-weight:800; letter-spacing:-.04em; font-variant-numeric:tabular-nums; }
+  .hero-stat .hl { color:var(--heroMut); font-size:.52rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; margin-top:3px; }
+  .hero-link { display:inline-flex; align-items:center; gap:6px; margin-top:14px; padding:8px 12px; border-radius:11px; border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.08); color:var(--heroTxt); font-size:.68rem; font-weight:800; cursor:pointer; }
+  [data-theme=light] .hero-link { background:rgba(255,255,255,.55); border-color:rgba(100,116,139,.18); }
+  .section-head { display:flex; justify-content:space-between; align-items:end; gap:10px; margin:20px 4px 9px; }
+  .section-head h2 { margin:0; }
+  .section-head span { color:var(--mut); font-size:.63rem; }
+  .metric-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
+  .metric-grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .metric-card { min-width:0; padding:13px 12px; border:1px solid var(--line); border-radius:17px; background:linear-gradient(145deg,rgba(94,234,212,.065),rgba(96,165,250,.025)),var(--card); box-shadow:0 8px 22px rgba(0,0,0,.12); }
+  .metric-card .ml { color:var(--mut); font-size:.57rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .metric-card .mv { color:var(--txt); font-size:1.32rem; font-weight:800; letter-spacing:-.05em; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .metric-card .mv small { color:var(--mut); font-size:.62rem; font-weight:600; letter-spacing:0; }
+  .metric-card .ms { color:var(--mut); font-size:.63rem; margin-top:4px; line-height:1.35; }
+  .metric-card.accent { border-color:rgba(94,234,212,.28); background:linear-gradient(145deg,rgba(94,234,212,.13),rgba(96,165,250,.04)),var(--card); }
+  .metric-card.violet { border-color:rgba(167,139,250,.25); background:linear-gradient(145deg,rgba(167,139,250,.1),rgba(96,165,250,.03)),var(--card); }
+  .chart-wrap { margin-top:12px; padding:10px 8px 5px; border-radius:15px; background:rgba(148,163,184,.045); border:1px solid var(--line); }
+  .chart-wrap svg { display:block; width:100%; height:auto; overflow:visible; }
+  .chart-caption { display:flex; justify-content:space-between; gap:8px; color:var(--mut); font-size:.61rem; margin-top:5px; }
+  .empty { display:flex; align-items:flex-start; gap:11px; padding:12px; border:1px dashed var(--line); border-radius:15px; background:rgba(148,163,184,.035); color:var(--mut); }
+  .empty .empty-icon { width:31px; height:31px; flex:0 0 auto; display:grid; place-items:center; border-radius:11px; background:var(--track); font-size:.95rem; }
+  .empty b { display:block; color:var(--txt); font-size:.76rem; margin-bottom:3px; }
+  .empty p { color:var(--mut); font-size:.68rem; line-height:1.45; }
+  .data-list { display:grid; gap:8px; }
+  .data-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-bottom:1px solid var(--line); font-size:.75rem; }
+  .data-row:last-child { border-bottom:0; }
+  .data-row span { color:var(--mut); }
+  .data-row b { color:var(--txt); text-align:right; font-variant-numeric:tabular-nums; }
+  .workout-list { display:grid; gap:9px; }
+  .workout-card { padding:12px; border-radius:16px; border:1px solid var(--line); background:rgba(148,163,184,.045); }
+  .workout-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; }
+  .workout-name { color:var(--txt); font-size:.8rem; font-weight:800; }
+  .workout-date { color:var(--mut); font-size:.62rem; margin-top:2px; }
+  .workout-kcal { color:var(--acc); font-size:.72rem; font-weight:800; white-space:nowrap; }
+  .workout-meta { display:flex; flex-wrap:wrap; gap:5px; margin-top:9px; }
+  .chip { display:inline-flex; align-items:center; gap:4px; padding:4px 7px; border-radius:8px; background:var(--track); color:var(--mut); font-size:.61rem; font-weight:700; }
+  .chip.good { color:var(--acc); background:var(--soft); }
+  .stage-track { display:flex; height:12px; overflow:hidden; gap:2px; border-radius:7px; background:var(--track); margin:9px 0 7px; }
+  .stage-track div { height:100%; min-width:2px; }
+  .stage-legend { display:flex; flex-wrap:wrap; gap:8px; color:var(--mut); font-size:.6rem; }
+  .stage-legend i { display:inline-block; width:7px; height:7px; border-radius:2px; margin-right:3px; }
+  .bars { display:flex; align-items:flex-end; gap:5px; height:105px; padding-top:12px; }
+  .bar-col { flex:1; min-width:0; height:100%; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; gap:4px; }
+  .bar-col .bar-value { color:var(--mut); font-size:.55rem; }
+  .bar-col .bar-fill { width:72%; max-width:25px; min-height:4px; border-radius:6px 6px 3px 3px; background:var(--grad); box-shadow:0 0 12px rgba(94,234,212,.14); }
+  .bar-col .bar-label { color:var(--mut); font-size:.55rem; }
+  .coverage { display:flex; gap:9px; align-items:flex-start; padding:11px; border-radius:14px; background:var(--soft); border:1px solid var(--softBrd); margin-bottom:9px; }
+  .coverage.warn { background:rgba(251,113,133,.07); border-color:rgba(251,113,133,.25); }
+  .coverage .cov-icon { font-size:1rem; }
+  .coverage b { color:var(--txt); font-size:.74rem; }
+  .coverage p { color:var(--mut); font-size:.66rem; margin-top:2px; line-height:1.45; }
+  .sync-actions { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
+  .fine { color:var(--mut); font-size:.61rem; line-height:1.5; }
+  .greeting { display:flex; justify-content:space-between; align-items:center; padding:3px 3px 12px; }
+  .greeting .g-title { font-size:1.03rem; font-weight:800; letter-spacing:-.035em; }
+  .greeting .g-date { color:var(--mut); font-size:.67rem; margin-top:3px; }
+  .pill { display:inline-flex; padding:5px 8px; border-radius:999px; background:var(--soft); color:var(--acc); font-size:.6rem; font-weight:800; }
+  .animated-in { animation:rise .35s ease both; }
+  @keyframes rise { from { opacity:0; transform:translateY(7px); } to { opacity:1; transform:translateY(0); } }
+  @media (max-width:370px) { .hero-grid { gap:5px; } .hero-stat { padding:9px 6px; } .hero-stat .hv { font-size:1rem; } .metric-grid.three { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+  @media (prefers-reduced-motion:reduce) { *, *:before, *:after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+  /* Legacy components inherit the same tokens, including in dark mode. */
+  .opt, .rngfield, .utoggle button, details.sci, .lnghero { background:var(--card) !important; color:var(--txt) !important; border-color:var(--line) !important; }
+  .opt, .rngfield, details.sci summary, .lnghero, .lnghero .muted { color:var(--txt) !important; }
+  .utoggle button.on { background:var(--grad) !important; color:#08111d !important; }
+  .lnghero { background:linear-gradient(145deg,var(--soft),var(--card)) !important; }
+  [data-theme=dark] .muted b, [data-theme=dark] .det b, [data-theme=dark] .statline b { color:var(--acc) !important; }
+  [data-theme=dark] .title, [data-theme=dark] .cname, [data-theme=dark] .phase-big { color:var(--txt) !important; }
+  [data-theme=dark] .phase { color:var(--txt) !important; }
+</style>
+<style id="v19-contrast-fixes">
+  :root { color-scheme:dark; }
+  [data-theme=light] { color-scheme:light; }
+  [data-theme=dark] .cell .n,
+  [data-theme=dark] .opt .ol,
+  [data-theme=dark] .sheet .title,
+  [data-theme=dark] details.sci summary,
+  [data-theme=dark] .sciitem .sl,
+  [data-theme=dark] .sciitem .sv,
+  [data-theme=dark] .xitem,
+  [data-theme=dark] .lever .la { color:var(--txt) !important; }
+  [data-theme=dark] .opt .os,
+  [data-theme=dark] .exs2,
+  [data-theme=dark] .exh,
+  [data-theme=dark] .bdg .bn,
+  [data-theme=dark] .comp .pl,
+  [data-theme=dark] .sciitem .sd,
+  [data-theme=dark] .sciitem .se,
+  [data-theme=dark] .lever .ld,
+  [data-theme=dark] .xitem .xdel { color:var(--mut) !important; }
+  [data-theme=dark] .opt.on .ol { color:var(--softTxt) !important; }
+  [data-theme=dark] .ph1,
+  [data-theme=dark] .ph2,
+  [data-theme=dark] .ph3 { background:var(--soft) !important; color:var(--acc) !important; }
+  [data-theme=dark] .stepsdots i,
+  [data-theme=dark] .irow .itk,
+  [data-theme=dark] .irow .itk i.l { background:var(--track) !important; }
+  [data-theme=dark] .lngpill .ll,
+  [data-theme=dark] .lnghero .hl,
+  [data-theme=dark] .scicat,
+  [data-theme=dark] .phase-big { color:var(--acc) !important; }
+  [data-theme=dark] .sciitem .sv.z { color:var(--mut) !important; }
+  [data-theme=dark] .badge,
+  [data-theme=dark] .zt,
+  [data-theme=dark] .pill { color:var(--mut) !important; }
+  [data-theme=dark] .pill { color:var(--acc) !important; }
+  [data-theme=dark] input,
+  [data-theme=dark] textarea,
+  [data-theme=dark] select { color:var(--txt) !important; }
+  [data-theme=dark] input::placeholder,
+  [data-theme=dark] textarea::placeholder { color:var(--mut) !important; opacity:.8; }
+</style>
 </head>
 <body>
 <header>
-  <div>
-    <h1>Cardio <em>&</em> VO2</h1>
-    <div class="sub" id="rangeLabel"></div>
-  </div>
-  <span style="display:flex;gap:8px;align-items:center"><button class="themeBtn" id="themeBtn" onclick="toggleTheme()" title="Light / dark">🌙</button><span class="badge" id="todayBadge"></span></span>
+  <div class="brand"><div class="brandmark">C/V</div><div><h1>Cardio <em>&</em> VO2</h1><div class="sub">Personal performance lab</div><div class="sub" id="rangeLabel" style="letter-spacing:0;text-transform:none"></div></div></div>
+  <div class="header-actions"><button class="themeBtn" id="themeBtn" onclick="toggleTheme()" title="Light / dark">🌙</button><span class="badge" id="todayBadge"></span></div>
 </header>
-<nav>
-  <button id="navHome" class="on" onclick="showTab('home')"><span class="ic">🏠</span>Today</button>
-  <button id="navWatch" onclick="showTab('watch')"><span class="ic">⌚</span>Watch</button>
-  <button id="navCal" onclick="showTab('cal')"><span class="ic">📅</span>Plan</button>
-  <button id="navProg" onclick="showTab('prog')"><span class="ic">📊</span>Progress</button>
-  <button id="navTrain" onclick="showTab('train')"><span class="ic">💪</span>Train</button>
-  <button id="navLng" onclick="showTab('lng')"><span class="ic">⏳</span>Longevity</button>
-  <button id="navSet" onclick="showTab('set')"><span class="ic">⚙️</span>Settings</button>
+<nav aria-label="Dashboard sections">
+  <button id="navHome" class="on" onclick="showTab('home')"><span class="ic">⌂</span>Today</button>
+  <button id="navWatch" onclick="showTab('watch')"><span class="ic">◉</span>Watch</button>
+  <button id="navCal" onclick="showTab('cal')"><span class="ic">▦</span>Plan</button>
+  <button id="navProg" onclick="showTab('prog')"><span class="ic">↗</span>Progress</button>
+  <button id="navTrain" onclick="showTab('train')"><span class="ic">✦</span>Train</button>
+  <button id="navLng" onclick="showTab('lng')"><span class="ic">∞</span>Longevity</button>
+  <button id="navSet" onclick="showTab('set')"><span class="ic">⚙</span>Settings</button>
 </nav>
 
 
@@ -306,6 +508,7 @@
 
   <!-- TODAY -->
   <div id="viewHome">
+    <div id="homeHero"></div>
     <div id="greet"></div>
     <div id="ringsCard"></div>
     <div id="readinessCard"></div>
@@ -344,18 +547,7 @@
 
   <!-- WATCH -->
   <div id="viewWatch" class="hidden">
-    <h2>Heart rate today</h2>
-    <div class="card"><div id="wHrToday"></div></div>
-    <h2>Heart rate during sleep</h2>
-    <div class="card"><div id="wHrNight"></div></div>
-    <h2>Sleep stages</h2>
-    <div class="card"><div id="wStages"></div></div>
-    <h2>Activity</h2>
-    <div class="card"><div id="wActivity"></div></div>
-    <h2>Heart rate variability</h2>
-    <div class="card"><div id="wHrv"></div></div>
-    <h2>Recent workouts</h2>
-    <div class="card"><div id="wWorkouts"></div></div>
+    <div id="watchDashboard"></div>
   </div>
 
   <!-- PLAN -->
@@ -553,10 +745,36 @@ let makeup = load("ft30b_makeup", []);
 let extras = load("ft30b_extra", []).map(e => (e.ts>1e13 && String(e.note||"").indexOf("Withings")>-1) ? { ...e, ts: Math.floor(e.ts/100000)*1000, note: e.note.replace("Synced from Withings","Withings") } : e);
 let chal = load("ft30b_chal", {});
 let withingsCfg = load("ft30b_withings", null);
+let withingsData = load("ft30b_withings_data", {});
+withingsData = Object.assign({workouts:[],measures:[],devices:[],sleep:[],steps:[],hrv:[],samples:[],sleepSamples:[],intradayMetrics:{},sleepMetrics:{},lastPartial:[],lastError:""}, withingsData||{});
+// Migrate the original "Jan 1" keys to local ISO keys, and repair the old seconds-as-minutes values.
+rhr = rhr.map(r=>{ const e={...r,date:dateKey(r.date)}; if(e.activeSec&&Math.abs((e.activeMin||0)-e.activeSec/60)>2)e.activeMin=Math.round(e.activeSec/60); else if(!e.activeSec&&e.activeMin>240)e.activeMin=Math.round(e.activeMin/60); return e; }).filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date));
+extras = extras.map(e=>({...e,date:dateKey(e.date||e.ts)})).filter(e=>e.date);
+chal = Object.fromEntries(Object.entries(chal||{}).map(([k,v])=>[dateKey(k),v]).filter(([k])=>k));
+save("ft30b_rhr",rhr); save("ft30b_extra",extras); save("ft30b_chal",chal);
 let calCursor = new Date(dayDate(0)); calCursor.setDate(1);
 
 function dayDate(i){ return new Date(state.start + i*DAY_MS); }
-function fmt(d){ return d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); }
+function parseDay(v){
+  if(v===null||v===undefined||v==="") return null;
+  if(v instanceof Date){ return isNaN(v.getTime())?null:new Date(v.getFullYear(),v.getMonth(),v.getDate()); }
+  if(typeof v==="number"||(typeof v==="string"&&/^\d{10,13}$/.test(v.trim()))){ let n=Number(v); if(!n) return null; if(n<1e12)n*=1000; const d=new Date(n); return isNaN(d.getTime())?null:new Date(d.getFullYear(),d.getMonth(),d.getDate()); }
+  if(typeof v==="string"){
+    const t=v.trim(); let m=t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if(m) return new Date(+m[1],+m[2]-1,+m[3]);
+    m=t.match(/^([A-Za-z]{3,9})\s+(\d{1,2})(?:,\s*(\d{4}))?$/);
+    if(m){ const months={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11}; const mon=months[m[1].slice(0,3).toLowerCase()]; if(mon===undefined)return null;
+      let yr=m[3]?+m[3]:today.getFullYear(); const d=new Date(yr,mon,+m[2]);
+      if(!m[3]&&d-today>180*DAY_MS)d.setFullYear(yr-1); else if(!m[3]&&today-d>180*DAY_MS)d.setFullYear(yr+1); return d; }
+    const d=new Date(t); return isNaN(d.getTime())?null:new Date(d.getFullYear(),d.getMonth(),d.getDate());
+  }
+  return null;
+}
+function dateKey(v){ if(typeof v==="string"&&/^\d{4}-\d{2}-\d{2}/.test(v.trim()))return v.trim().slice(0,10); const d=parseDay(v); return d?`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`:""; }
+function fmt(d){ return dateKey(d); }
+function fmtShort(d){ const x=parseDay(d); return x?x.toLocaleDateString("en-US",{month:"short",day:"numeric"}):String(d??""); }
+function shortDay(d){ const x=parseDay(d); return x?String(x.getDate()):String(d??""); }
+function epochOf(v){ if(v===null||v===undefined||v==="")return 0; if(typeof v==="number"||(typeof v==="string"&&/^\d{10,13}$/.test(v.trim()))){let n=Number(v);return n>1e12?Math.floor(n/1000):n;} const d=parseDay(v); return d?Math.floor(d.getTime()/1000):0; }
 function phase(i){ const w=Math.floor(i/7); return w<=1?{name:"Base",cls:"ph1"}:w===2?{name:"Build",cls:"ph2"}:{name:"Peak & Test",cls:"ph3"}; }
 function todayIdx(){ const p=today.getTime()-state.start; return (p>=0&&p<30*DAY_MS)?Math.floor(p/DAY_MS):-1; }
 function isDone(i){ const l=logs[i]; return !!(l && l.checked); }
@@ -605,16 +823,16 @@ function adapt(i){
   const over = (rpe && rpe>=8) || (hr && p.work==="intervals" && hr>169) || (hr && p.work==="tempo" && hr>151);
   const under = rpe && rpe<=4;
   if (p.work==="tempo"){
-    if (over && state.tempoMin>5){ state.tempoMin=Math.max(5,state.tempoMin-5); logAdj(fmt(dayDate(i))+": tempo too hard (RPE "+(rpe||"-")+", HR "+(hr||"-")+") → next tempo cut to "+state.tempoMin+" min."); }
-    else if (under && state.tempoMin<30){ state.tempoMin+=5; logAdj(fmt(dayDate(i))+": tempo felt easy (RPE "+rpe+") → next tempo up to "+state.tempoMin+" min."); }
+    if (over && state.tempoMin>5){ state.tempoMin=Math.max(5,state.tempoMin-5); logAdj(fmtShort(dayDate(i))+": tempo too hard (RPE "+(rpe||"-")+", HR "+(hr||"-")+") → next tempo cut to "+state.tempoMin+" min."); }
+    else if (under && state.tempoMin<30){ state.tempoMin+=5; logAdj(fmtShort(dayDate(i))+": tempo felt easy (RPE "+rpe+") → next tempo up to "+state.tempoMin+" min."); }
   }
   if (p.work==="intervals"){
-    if (over && state.reps>4){ state.reps=Math.max(4,state.reps-2); logAdj(fmt(dayDate(i))+": intervals too hard (RPE "+(rpe||"-")+", HR "+(hr||"-")+") → reduced to "+state.reps+" reps."); }
-    else if (under && state.reps<14){ state.reps+=2; logAdj(fmt(dayDate(i))+": intervals felt manageable (RPE "+rpe+") → increased to "+state.reps+" reps."); }
+    if (over && state.reps>4){ state.reps=Math.max(4,state.reps-2); logAdj(fmtShort(dayDate(i))+": intervals too hard (RPE "+(rpe||"-")+", HR "+(hr||"-")+") → reduced to "+state.reps+" reps."); }
+    else if (under && state.reps<14){ state.reps+=2; logAdj(fmtShort(dayDate(i))+": intervals felt manageable (RPE "+rpe+") → increased to "+state.reps+" reps."); }
   }
   if (p.work==="long"){
-    if (under && state.longMin<90){ state.longMin+=10; logAdj(fmt(dayDate(i))+": long session felt easy → future long sessions up to "+state.longMin+" min."); }
-    if (over && state.longMin>40){ state.longMin-=10; logAdj(fmt(dayDate(i))+": long session felt hard → trimmed to "+state.longMin+" min."); }
+    if (under && state.longMin<90){ state.longMin+=10; logAdj(fmtShort(dayDate(i))+": long session felt easy → future long sessions up to "+state.longMin+" min."); }
+    if (over && state.longMin>40){ state.longMin-=10; logAdj(fmtShort(dayDate(i))+": long session felt hard → trimmed to "+state.longMin+" min."); }
   }
   save("ft30b_state", state);
 }
@@ -627,7 +845,7 @@ function reschedule(){
     for (let j=i+1;j<27;j++){
       if (!planFor(j).work && !makeup.includes(j)){
         makeup.push(j); save("ft30b_makeup", makeup);
-        logAdj("Missed "+fmt(d)+" ("+p.title+") → rescheduled to "+fmt(dayDate(j))+".");
+        logAdj("Missed "+fmtShort(d)+" ("+p.title+") → rescheduled to "+fmtShort(dayDate(j))+".");
         break;
       }
     }
@@ -638,7 +856,7 @@ function reschedule(){
 function upsertRhr(entry){
   const ix=rhr.findIndex(r=>r.date===entry.date);
   if(ix>=0) rhr[ix]={...rhr[ix],...entry}; else rhr.push(entry);
-  rhr.sort((a,b)=>new Date(a.date)-new Date(b.date));
+  rhr.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   rhr=rhr.slice(-4000); save("ft30b_rhr",rhr);
 }
 function addCheckin(){
@@ -657,13 +875,13 @@ function applyTheme(t){
   save("ft30b_theme", t);
 }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark"); }
-document.addEventListener("DOMContentLoaded",()=>{const v=document.getElementById("verStamp");if(v)v.textContent="Cardio & VO2 app v18 · sync service v14";});
+document.addEventListener("DOMContentLoaded",()=>{const v=document.getElementById("verStamp");if(v)v.textContent="Cardio & VO2 app v19 · sync service v15";});
 (function(){
-  const pref="dark";
+  const pref=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
   applyTheme(load("ft30b_theme", pref));
 })();
 function readiness(){
-  const last=rhr[rhr.length-1];
+  const last=rhr.slice().reverse().find(r=>r.bpm||r.sleep!=null)||rhr[rhr.length-1];
   if(!last) return null;
   let score=50;
   if(last.bpm) score += Math.min(20, Math.max(-20,(67-last.bpm)*2.5));
@@ -719,7 +937,7 @@ function parseDur(s){
 
 // ---------- backup ----------
 function exportData(){
-  const data = JSON.stringify({ state, logs, rhr, makeup, extras, chal, lng, wids: load("ft30b_wids",[]) }, null, 2);
+  const data = JSON.stringify({ state, logs, rhr, makeup, extras, chal, lng, withingsData, wids: load("ft30b_wids",[]) }, null, 2);
   const a=document.createElement("a");
   a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));
   a.download="cardio-vo2-backup.json"; a.click();
@@ -738,13 +956,14 @@ document.getElementById("importFile").addEventListener("change", function(){
     if(d.chal) save("ft30b_chal", d.chal);
     if(d.lng) save("ft30b_lng", d.lng);
     if(d.wids) save("ft30b_wids", d.wids);
+    if(d.withingsData) save("ft30b_withings_data", d.withingsData);
     toast("Backup restored ✓"); location.reload();
   }catch(e){ toast("Invalid backup file"); } };
   rd.readAsText(f);
 });
 function resetPlan(){
   if(!confirm("Restart the 30-day plan from tomorrow? Your logs and resting HR history will be cleared.")) return;
-  ["ft30b_state","ft30b_logs","ft30b_makeup","ft30b_rhr","ft30b_extra","ft30b_chal","ft30b_lng","ft30b_wids"].forEach(k=>localStorage.removeItem(k));
+  ["ft30b_state","ft30b_logs","ft30b_makeup","ft30b_rhr","ft30b_extra","ft30b_chal","ft30b_lng","ft30b_wids","ft30b_withings_data","ft30b_intraday"].forEach(k=>localStorage.removeItem(k));
   location.reload();
 }
 
@@ -891,94 +1110,144 @@ function withingsForget(){
   toast("Withings connection removed");
   renderWithingsCard();
 }
-function importPayload(d){
-  let n=0;
-  (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
-  (d.sleep||[]).forEach(m=>{ const dd=fmt(new Date(m.date)); const cur=rhr.find(r=>r.date===dd);
-    const e2={date:dd, sleep:m.sleep, deep:m.deep||0, light:m.light||0, rem:m.rem||0, wake:m.wake||0, eff:m.eff||0, bed:m.bed||0, start:m.start||0, end:m.end||0};
-    if(m.hrMin>30 && (!cur || !cur.bpm)) e2.bpm=m.hrMin;
-    upsertRhr(e2); n++; });
-  (d.hrv||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), rmssd:m.rmssd}); n++; });
-  if(d.intraday&&d.intraday.length){ save("ft30b_intraday",{updated:Date.now(),hours:d.intraday}); n++; }
-  (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
-  (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps, meters:m.meters||0, kcal:m.kcal||0, totKcal:m.totKcal||0, activeMin:m.activeMin||0}); n++; });
-  let wLogged=0;
-  let wids = load("ft30b_wids", []);
-  (d.workouts||[]).forEach(w=>{
-    if (wids.includes(w.id)) return;
-    const min=Math.round((w.duration||0)/60);
-    if (!min||min<5) return;
-    const t2=EXTRA_TYPES.find(x=>x.id===(W_CATEGORIES[w.category]||"other"))||EXTRA_TYPES[0];
-    const kcal=(w.calories&&w.calories>20)?Math.round(w.calories):kcalOf(min,t2.met,w.hr||0);
-    const hrTxt=(w.hrMin>30&&w.hr>60)?(" · HR "+w.hrMin+"–"+w.hr):((w.hr>60)?" · avg HR "+w.hr:"");
-    extras.push({ ts:w.date*1000, date:fmt(new Date(w.date*1000)), type:t2.id, min, hr:w.hr||0, rpe:0, note:"⌚ Withings"+hrTxt, kcal });
-    wids.push(w.id); wLogged++;
+function mergeRaw(oldRows,newRows,keyFn,limit){
+  const map=new Map(); (oldRows||[]).forEach(x=>map.set(keyFn(x),x)); (newRows||[]).forEach(x=>map.set(keyFn(x),x));
+  return [...map.values()].slice(-(limit||5000));
+}
+function mergeMetricMaps(oldMap,newMap){
+  const out={...(oldMap||{})};
+  Object.entries(newMap||{}).forEach(([k,rows])=>{
+    out[k]=mergeRaw(out[k]||[],rows||[],x=>`${x.h}:${x.value}`,5000).sort((a,b)=>Number(a.h)-Number(b.h));
   });
-  if(wLogged) save("ft30b_extra",extras);
+  return out;
+}
+function numericOrNull(v){
+  if(v===undefined||v===null||v==="")return null;
+  const n=Number(v); return Number.isFinite(n)?n:null;
+}
+function mergeDailyRows(oldRows,newRows,limit){
+  const map=new Map();
+  (oldRows||[]).forEach(r=>{if(r&&r.date)map.set(r.date,{...r});});
+  (newRows||[]).forEach(r=>{
+    if(!r||!r.date)return;
+    const cur=map.get(r.date)||{date:r.date}, patch={};
+    Object.entries(r).forEach(([k,v])=>{
+      if(v===undefined||v===null||v==="")return;
+      // A sparse/zero field in a later response must not erase a real reading.
+      if((v===0||v==="")&&Object.prototype.hasOwnProperty.call(cur,k)&&Number(cur[k]))return;
+      patch[k]=v;
+    });
+    map.set(r.date,{...cur,...patch,date:r.date});
+  });
+  return [...map.values()].slice(-(limit||5000));
+}
+function importPayload(d){
+  d=d||{}; let n=0; const byDate=new Map(rhr.map(r=>[r.date,{...r}]));
+  const put=(day,patch)=>{ day=dateKey(day); if(!day)return; const cur=byDate.get(day)||{date:day}; const clean={}; Object.entries(patch).forEach(([k,v])=>{ if(v===undefined||v===null||v==="")return; if(Object.prototype.hasOwnProperty.call(cur,k)&&(v===0||v===""))return; clean[k]=v; }); byDate.set(day,{...cur,...clean,date:day}); n++; };
+  (d.rhr||[]).forEach(m=>put(m.date,{bpm:numericOrNull(m.bpm)}));
+  (d.weight||[]).forEach(m=>put(m.date,{weight:numericOrNull(m.weight)}));
+  (d.sleep||[]).forEach(m=>{
+    const hrMin=numericOrNull(m.sleepHrMin??m.hrMin), hrAvg=numericOrNull(m.sleepHrAvg??m.hrAvg), hrMax=numericOrNull(m.sleepHrMax??m.hrMax);
+    put(m.date,{sleep:numericOrNull(m.sleep),deep:numericOrNull(m.deep),light:numericOrNull(m.light),rem:numericOrNull(m.rem),wake:numericOrNull(m.wake),eff:numericOrNull(m.eff),bed:numericOrNull(m.bed),latency:numericOrNull(m.latency),waso:numericOrNull(m.waso),start:numericOrNull(m.start),end:numericOrNull(m.end),sleepHrMin:hrMin,sleepHrAvg:hrAvg,sleepHrMax:hrMax,hrMin,hrAvg,hrMax,rmssd:numericOrNull(m.rmssd)});
+  });
+  (d.hrv||[]).forEach(m=>put(m.date,{rmssd:numericOrNull(m.rmssd)}));
+  (d.steps||[]).forEach(m=>{
+    const sec=numericOrNull(m.activeSec), activeMin=sec?Math.round(sec/60):numericOrNull(m.activeMin);
+    put(m.date,{steps:numericOrNull(m.steps),meters:numericOrNull(m.meters),kcal:numericOrNull(m.kcal),totKcal:numericOrNull(m.totKcal),activeSec:sec,activeMin,softMin:numericOrNull(m.softMin),moderateMin:numericOrNull(m.moderateMin),intenseMin:numericOrNull(m.intenseMin),elevation:numericOrNull(m.elevation),activityHrAvg:numericOrNull(m.activityHrAvg??m.hrAvg),activityHrMin:numericOrNull(m.activityHrMin??m.hrMin),activityHrMax:numericOrNull(m.activityHrMax??m.hrMax),hrZones:m.hrZones||null});
+  });
+  rhr=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)); save("ft30b_rhr",rhr);
+
+  withingsData.measures=mergeRaw(withingsData.measures,d.measures||[],x=>`${x.date}:${x.type}:${x.ts}:${x.value}`,10000);
+  withingsData.devices=mergeRaw(withingsData.devices,d.devices||[],x=>`${x.model}:${x.model_id}`,100);
+  withingsData.sleep=mergeDailyRows(withingsData.sleep,d.sleep||[],5000);
+  withingsData.steps=mergeDailyRows(withingsData.steps,d.steps||[],5000);
+  withingsData.hrv=mergeDailyRows(withingsData.hrv,d.hrv||[],5000);
+  withingsData.workouts=mergeRaw(withingsData.workouts,d.workouts||[],x=>String(x.id||`${x.date}:${x.category}:${x.duration}`),5000);
+  const oldIntra=load("ft30b_intraday",{hours:[],samples:[],metrics:{},sleepHours:[],sleepSamples:[],sleepMetrics:{}})||{hours:[],samples:[],metrics:{},sleepHours:[],sleepSamples:[],sleepMetrics:{}};
+  const legacyCombined=oldIntra&&!Array.isArray(oldIntra.sleepHours);
+  const sampleKey=x=>`${Number(x.h)}:${x.source||""}:${Number(x.value)}`;
+  const normalizeSamples=(list,source)=>(list||[]).map(s=>({...s,h:Number(s.h),value:Number(s.value),source:s.source||source})).filter(s=>Number.isFinite(s.h)&&s.h>0&&Number.isFinite(s.value));
+  const oldDay=legacyCombined?[]:mergeRaw(normalizeSamples(oldIntra.samples,"intraday").filter(s=>s.source!=="sleep"),normalizeSamples(withingsData.samples,"intraday").filter(s=>s.source!=="sleep"),sampleKey,5000);
+  const oldSleep=legacyCombined?[]:mergeRaw(normalizeSamples(oldIntra.sleepSamples,"sleep"),normalizeSamples((withingsData.sleepSamples||[]).length?withingsData.sleepSamples:(withingsData.samples||[]).filter(s=>s.source==="sleep"),"sleep"),sampleKey,5000);
+  const daySamples=mergeRaw(oldDay,normalizeSamples(d.intradaySamples,"intraday").filter(s=>s.source!=="sleep"),sampleKey,5000).sort((a,b)=>a.h-b.h);
+  const sleepSamples=mergeRaw(oldSleep,normalizeSamples(d.sleepSamples,"sleep").map(s=>({...s,source:"sleep"})),sampleKey,5000).sort((a,b)=>a.h-b.h);
+  // Keep the legacy combined array for older screens, but expose separate day/night accessors below.
+  const samples=mergeRaw(daySamples,sleepSamples,sampleKey,5000).sort((a,b)=>a.h-b.h);
+  const hours=(legacyCombined?(d.intraday||[]):mergeRaw(oldIntra.hours||[],d.intraday||[],x=>String(x.h),3000)).slice().sort((a,b)=>Number(a.h)-Number(b.h));
+  const sleepHours=(legacyCombined?(d.sleepIntraday||[]):mergeRaw(oldIntra.sleepHours||[],d.sleepIntraday||[],x=>String(x.h),3000)).slice().sort((a,b)=>Number(a.h)-Number(b.h));
+  const metrics=mergeMetricMaps(mergeMetricMaps(oldIntra.metrics||{},withingsData.intradayMetrics||{}),d.intradayMetrics||{});
+  const sleepMetrics=mergeMetricMaps(mergeMetricMaps(oldIntra.sleepMetrics||{},withingsData.sleepMetrics||{}),d.sleepMetrics||{});
+  withingsData.samples=samples; withingsData.sleepSamples=sleepSamples; withingsData.intradayMetrics=metrics; withingsData.sleepMetrics=sleepMetrics;
+  save("ft30b_intraday",{updated:Date.now(),hours,samples:samples.filter(s=>s.source!=="sleep"),sleepHours,sleepSamples,metrics,sleepMetrics});
+  withingsData.lastPartial=d.partial||[]; withingsData.lastGenerated=d.generatedAt||0; withingsData.lastImport=Date.now();
+  save("ft30b_withings_data",withingsData);
+
+  let wLogged=0; let wids=load("ft30b_wids",[]).map(String);
+  (d.workouts||[]).forEach(w=>{
+    const id=String(w.id||`${w.date}:${w.category}:${w.duration}`); if(wids.includes(id))return;
+    const start=epochOf(w.start||w.date||w.day), end=epochOf(w.end); const duration=Number(w.duration)||Math.max(0,end-start);
+    const min=duration?Math.max(1,Math.round(duration/60)):0;
+    if(!min&&!Number(w.calories))return;
+    const t2=EXTRA_TYPES.find(x=>x.id===(W_CATEGORIES[w.category]||"other"))||EXTRA_TYPES[0];
+    const kcal=Number(w.calories)>20?Math.round(Number(w.calories)):kcalOf(min||1,t2.met,Number(w.hr)||0);
+    extras.push({ts:start?start*1000:Date.now(),date:dateKey(start||w.day||w.date),type:t2.id,min:min||1,hr:Number(w.hr)||0,hrMin:Number(w.hrMin)||0,hrMax:Number(w.hrMax)||0,rpe:0,note:"⌚ Withings",kcal,sourceId:id,category:Number(w.category)||0,distance:Number(w.distance)||0,steps:Number(w.steps)||0});
+    wids.push(id); wLogged++;
+  });
+  if(wLogged){ extras=extras.filter(e=>e.date); save("ft30b_extra",extras); }
   save("ft30b_wids",wids);
-  return {n:n, wLogged:wLogged, partial:d.partial||[]};
+  return {n:n,wLogged:wLogged,partial:d.partial||[]};
 }
 
-async function withingsBackfill(){
-  if(!withingsCfg || !withingsCfg.url || !withingsCfg.token){ toast("Save your sync service URL and token first"); return; }
-  toast("Loading full history from Withings…");
-  let to = Date.now();
-  const floor = new Date("2010-01-01").getTime();
-  let total = 0, empty = 0;
+let historyRunning=false;
+async function withingsBackfill(quiet){
+  if(historyRunning)return;
+  if(!withingsCfg||!withingsCfg.url||!withingsCfg.token){ if(!quiet)toast("Save your sync service URL and token first"); return; }
+  historyRunning=true; if(!quiet)toast("Loading full history from Withings…");
+  let to=Date.now(); const floor=new Date(2010,0,1).getTime(); let total=0,empty=0; const years=3;
   try{
-    while(to > floor){
-      const u=withingsCfg.url+"/backfill?token="+encodeURIComponent(withingsCfg.token)+"&to="+Math.floor(to/1000)+"&years=2";
-      const res=await fetch(u);
-      if(!res.ok){ let msg="HTTP "+res.status; try{ const ej=await res.json(); if(ej&&ej.error) msg=ej.error; }catch(e2){} throw new Error(msg); }
-      const d=await res.json();
-      const before=total;
-      const r2=importPayload(d);
-      total+=r2.n;
-      const got=(d.rhr||[]).length+(d.sleep||[]).length+(d.weight||[]).length+(d.steps||[]).length+(d.workouts||[]).length+(d.hrv||[]).length;
-      toast("History "+new Date(to).getFullYear()+"… +"+(total-before)+" entries");
-      if(got===0){ empty++; if(empty>=2) break; } else empty=0;
-      to -= 2*365*86400*1000;
-      await new Promise(r=>setTimeout(r,400));
+    while(to>floor){
+      const u=withingsCfg.url+"/backfill?token="+encodeURIComponent(withingsCfg.token)+"&to="+Math.floor(to/1000)+"&years="+years;
+      const res=await fetch(u); if(!res.ok){let msg="HTTP "+res.status;try{const ej=await res.json();if(ej&&ej.error)msg=ej.error;}catch(e2){}throw new Error(msg);}
+      const d=await res.json(), before=total, r2=importPayload(d); total+=r2.n;
+      const got=(d.rhr||[]).length+(d.sleep||[]).length+(d.weight||[]).length+(d.steps||[]).length+(d.workouts||[]).length+(d.hrv||[]).length+(d.measures||[]).length;
+      if(!quiet)toast("History "+new Date(to).getFullYear()+"… +"+(total-before)+" entries");
+      if(got===0){empty++;if(empty>=2)break;}else empty=0;
+      to-=years*365*DAY_MS; await new Promise(r=>setTimeout(r,250));
     }
-    lngAutoFill();
-    renderAll();
-    toast("Full history loaded ✓ "+total+" entries");
-  }catch(e){ toast("History load failed: "+(e.message||e)); }
+    withingsCfg.historyLoaded=true; withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
+    withingsData.lastError=""; save("ft30b_withings_data",withingsData);
+    lngAutoFill(); renderAll();
+    if(!quiet)toast("Full history loaded ✓ "+total+" entries");
+  }catch(e){if(!quiet)toast("History load failed: "+(e.message||e));}
+  finally{historyRunning=false;}
 }
 async function withingsSyncNow(quiet){
-  if(!withingsCfg || !withingsCfg.url){ if(!quiet) toast("Add your sync service URL in Settings first"); return; }
-  const uEl=document.getElementById("wUrl"), tEl=document.getElementById("wToken");
-  if(uEl&&tEl&&withingsCfg){
-    const fu=(uEl.value||"").trim().replace(/\/+$/,"");
-    const ft=(tEl.value||"").trim();
-    if(fu&&(fu!==withingsCfg.url||ft!==withingsCfg.token)) withingsSaveCfg();
-  }
-  if(!quiet) toast("Syncing with Withings…");
+  if(!withingsCfg||!withingsCfg.url){if(!quiet)toast("Add your sync service URL in Settings first");return;}
+  const uEl=document.getElementById("wUrl"),tEl=document.getElementById("wToken");
+  if(uEl&&tEl&&withingsCfg){const fu=(uEl.value||"").trim().replace(/\/+$/,""),ft=(tEl.value||"").trim();if(fu&&(fu!==withingsCfg.url||ft!==withingsCfg.token))withingsSaveCfg();}
+  if(!quiet)toast("Syncing with Withings…");
   try{
-    const u=withingsCfg.url+"/api/measurements?days=90"+(withingsCfg.token?"&token="+encodeURIComponent(withingsCfg.token):"");
-    const res=await fetch(u);
-    if(!res.ok){ let msg="HTTP "+res.status; try{ const ej=await res.json(); if(ej&&ej.error) msg=ej.error; }catch(e2){} throw new Error(msg); }
-    const r2=importPayload(await res.json());
-    lngAutoFill();
-    withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
-    const part=(r2.partial.length)?" · partial sync ("+r2.partial.length+" source"+(r2.partial.length>1?"s":"")+" failed)":"";
-    if(!quiet) toast("Withings synced ✓"+(r2.wLogged?" · "+r2.wLogged+" workouts logged":"")+part);
-    renderAll();
-    if(!document.getElementById("viewSet").classList.contains("hidden")) renderWithingsCard();
-  }catch(e){ if(!quiet) toast("Sync failed: "+(e.message||"check the URL and token")); }
+    const u=withingsCfg.url+"/api/measurements?days=90&refresh=1"+(withingsCfg.token?"&token="+encodeURIComponent(withingsCfg.token):"");
+    const res=await fetch(u); if(!res.ok){let msg="HTTP "+res.status;try{const ej=await res.json();if(ej&&ej.error)msg=ej.error;}catch(e2){}throw new Error(msg);}
+    const r2=importPayload(await res.json()); lngAutoFill(); withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
+    withingsData.lastError=""; save("ft30b_withings_data",withingsData);
+    const part=r2.partial.length?" · partial sync ("+r2.partial.length+" source"+(r2.partial.length>1?"s":"")+" failed)":"";
+    if(!quiet)toast("Withings synced ✓"+(r2.wLogged?" · "+r2.wLogged+" workouts logged":"")+part);
+    renderAll(); if(!document.getElementById("viewSet").classList.contains("hidden"))renderWithingsCard();
+    if(!withingsCfg.historyLoaded&&!historyRunning)setTimeout(()=>withingsBackfill(true),350);
+  }catch(e){const msg=String(e.message||"check the URL and token");withingsData.lastError=msg;save("ft30b_withings_data",withingsData);renderAll();if(!quiet)toast("Sync failed: "+msg);}
 }
 function renderWithingsCard(){
-  const st=document.getElementById("wStatus"); if(!st) return;
-  if(withingsCfg && withingsCfg.url){
-    const el1=document.getElementById("wUrl"); if(el1 && !el1.value) el1.value=withingsCfg.url;
-    const el2=document.getElementById("wToken"); if(el2 && !el2.value) el2.value=withingsCfg.token||"";
-    const ago=withingsCfg.lastSync?Math.round((Date.now()-withingsCfg.lastSync)/3600000):null;
-    st.innerHTML="Connected service: <b>"+withingsCfg.url+"</b><br>"+
-      (ago===null?"Not synced yet.":ago<1?"Last sync: less than an hour ago.":"Last sync: ~"+ago+"h ago.")+
-      "<br>Service auto-syncs your data at 9:00 and 22:00; the app refreshes on open (at most every 6h) or with Sync now.";
-  } else {
-    st.textContent="Not connected. Deploy the free sync service (see withings/README.md in the repo), paste its URL and token, then Connect account.";
-  }
+  const st=document.getElementById("wStatus"); if(!st)return;
+  if(withingsCfg&&withingsCfg.url){
+    const el1=document.getElementById("wUrl");if(el1&&!el1.value)el1.value=withingsCfg.url;
+    const el2=document.getElementById("wToken");if(el2&&!el2.value)el2.value=withingsCfg.token||"";
+    const lastSyncMs=withingsCfg.lastSync||withingsData.lastImport||0;
+    const ago=lastSyncMs?Math.round((Date.now()-lastSyncMs)/3600000):null;
+    const counts=`${(withingsData.workouts||[]).length} workouts · ${(withingsData.measures||[]).length} body measures · ${(withingsData.samples||[]).length} HR samples`;
+    const err=String(withingsData.lastError||""), partial=withingsData.lastPartial&&withingsData.lastPartial.length;
+    st.innerHTML=`<div class="coverage ${err||partial?"warn":""}"><span class="cov-icon">${err||partial?"⚠":"●"}</span><div><b>${esc(withingsCfg.url)}</b><p>${err?"Last sync failed: "+esc(err):ago===null?"Not synced yet.":ago<1?"Last sync: less than an hour ago.":"Last sync: ~"+ago+"h ago."}<br>${counts}${partial?"<br>"+esc(withingsData.lastPartial.join(" · ")):""}<br>Service auto-syncs at 9:00 and 22:00. Sync now bypasses the cache.</p></div></div>`;
+  }else st.textContent="Not connected. Deploy the free sync service (see withings/README.md in the repo), paste its URL and token, then Connect account.";
 }
 
 /*__KEEPBLOCK__*/
@@ -1197,13 +1466,20 @@ function wireInputs(root){
   }));
   root.querySelectorAll("[data-open]").forEach(el=>el.addEventListener("click",()=>openDay(+el.dataset.open)));
 }
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function renderHomeHero(){
+  const el=document.getElementById("homeHero"); if(!el)return;
+  const t=rhrToday()||{}, rd=readiness(), steps=Number(t.steps)||0;
+  const latestSleep=rhr.slice().reverse().find(r=>r.sleep!=null&&Number(r.sleep)>0), sleep=Number(latestSleep&&latestSleep.sleep)||0;
+  const sourceLabel=withingsCfg&&withingsCfg.url?(withingsCfg.lastSync?"Withings connected":"Withings configured · not synced"):"Withings not configured";
+  el.innerHTML=`<section class="hero animated-in"><div class="eyebrow"><span class="live-dot"></span>Daily intelligence · v19 · ${esc(sourceLabel)}</div>
+    <h2>Your body, in focus.</h2><div class="hero-sub">Recovery, movement and training signals — organized into one calm view.</div>
+    <div class="hero-grid"><div class="hero-stat"><div class="hv">${steps?steps.toLocaleString():"—"}</div><div class="hl">Steps today</div></div><div class="hero-stat"><div class="hv">${sleep?Math.floor(sleep/60)+"h "+(sleep%60)+"m":"—"}</div><div class="hl">Last sleep</div></div><div class="hero-stat"><div class="hv">${rd?rd.score:"—"}</div><div class="hl">Readiness</div></div></div>
+    <button class="hero-link" onclick="showTab('watch')">Open watch dashboard <span>→</span></button></section>`;
+}
 function renderGreet(){
-  const h=new Date().getHours();
-  const g=h<12?"Good morning":h<18?"Good afternoon":"Good evening";
-  document.getElementById("greet").innerHTML=`<div style="padding:2px 2px 8px">
-    <div style="font-size:1.28rem;font-weight:800;letter-spacing:-.02em">${g} 👋</div>
-    <div class="muted" style="margin-top:2px">${today.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})} · day ${Math.max(1,todayIdx()+1)} of 30</div>
-  </div>`;
+  const h=new Date().getHours(),g=h<12?"Good morning":h<18?"Good afternoon":"Good evening";
+  document.getElementById("greet").innerHTML=`<div class="greeting"><div><div class="g-title">${g} 👋</div><div class="g-date">${today.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"})} · day ${Math.max(1,todayIdx()+1)} of 30</div></div><span class="pill">30 DAY PLAN</span></div>`;
 }
 function ringsCard(){
   const t=rhrToday()||{};
@@ -1227,7 +1503,6 @@ function ringsCard(){
     ${ring(sleep/sleepGoal,"SLEEP",Math.floor(sleep/60)+"h "+(sleep%60)+"m","/ 7h")}
   </div>`;
 }
-function intradayHours(){ const d=load("ft30b_intraday",null); return (d&&d.hours)||[]; }
 function hrCurveCard(elId, hours, label, annotateMin){
   const el=document.getElementById(elId); if(!el) return;
   if(!hours||hours.length<2){ el.innerHTML='<p class="muted">No heart rate data yet — sync your Withings watch.</p>'; return; }
@@ -1251,80 +1526,136 @@ function hrCurveCard(elId, hours, label, annotateMin){
     </svg>
     <p class="muted" style="margin:4px 0 0">${label}</p>`;
 }
+function intradayHours(){ const d=load("ft30b_intraday",null); return (d&&Array.isArray(d.hours)?d.hours:[])||[]; }
+function intradaySamples(){
+  const d=load("ft30b_intraday",null);
+  const rows=d&&Array.isArray(d.samples)&&d.samples.length?d.samples:(withingsData.samples||[]);
+  return rows.filter(s=>s.source!=="sleep");
+}
+function intradaySleepHours(){ const d=load("ft30b_intraday",null); return d&&Array.isArray(d.sleepHours)?d.sleepHours:[]; }
+function intradaySleepSamples(){
+  const d=load("ft30b_intraday",null);
+  if(d&&Array.isArray(d.sleepSamples)&&d.sleepSamples.length)return d.sleepSamples;
+  if((withingsData.sleepSamples||[]).length)return withingsData.sleepSamples;
+  return (withingsData.samples||[]).filter(s=>s.source==="sleep");
+}
+function hoursFromSamples(samples){
+  const map={}; samples.forEach(s=>{const raw=Number(s.h),h=Math.floor(raw/3600)*3600,v=Number(s.value);if(!Number.isFinite(raw)||!Number.isFinite(v))return;if(!map[h])map[h]={h,n:0,sum:0,min:999,max:0};const o=map[h];o.n++;o.sum+=v;o.min=Math.min(o.min,v);o.max=Math.max(o.max,v);});
+  return Object.values(map).map(o=>({h:o.h,avg:Math.round(o.sum/o.n),min:Math.round(o.min),max:Math.round(o.max),n:o.n})).sort((a,b)=>a.h-b.h);
+}
+function emptyCard(icon,title,body){return `<div class="empty"><div class="empty-icon">${icon}</div><div><b>${esc(title)}</b><p>${esc(body)}</p></div></div>`;}
+function metric(label,value,unit,sub,cls){return `<div class="metric-card ${cls||""}"><div class="ml">${esc(label)}</div><div class="mv">${value}${unit?` <small>${esc(unit)}</small>`:""}</div>${sub?`<div class="ms">${esc(sub)}</div>`:""}</div>`;}
+function lineChart(hours,label){
+  if(!hours||!hours.length)return "";
+  const vals=hours.flatMap(o=>[Number(o.avg)||0,Number(o.min)||Number(o.avg)||0,Number(o.max)||Number(o.avg)||0]).filter(Number.isFinite);
+  let mn=Math.min(...vals),mx=Math.max(...vals); if(mx-mn<8){mn-=4;mx+=4;} const W=320,H=116,p=12;
+  const x=i=>p+(hours.length===1?(W-2*p)/2:i*(W-2*p)/(hours.length-1));
+  const y=v=>H-22-(v-mn)/(mx-mn)*(H-38);
+  const pts=hours.map((o,i)=>`${x(i).toFixed(1)},${y(Number(o.avg)||0).toFixed(1)}`).join(" ");
+  const area=`${p},${H-22} ${pts} ${x(hours.length-1)},${H-22}`;
+  const band=hours.map((o,i)=>`${x(i).toFixed(1)},${y(Number(o.max)||Number(o.avg)||0).toFixed(1)}`).join(" ")+" "+hours.slice().reverse().map((o,i)=>`${x(hours.length-1-i).toFixed(1)},${y(Number(o.min)||Number(o.avg)||0).toFixed(1)}`).join(" ");
+  return `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><defs><linearGradient id="wc-${label.replace(/\W/g,"")}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs><polygon points="${band}" fill="#5eead4" opacity=".08"/><polygon points="${area}" fill="#5eead4" opacity=".06"/><polyline points="${pts}" fill="none" stroke="#5eead4" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>${hours.map((o,i)=>`<circle cx="${x(i)}" cy="${y(Number(o.avg)||0)}" r="2.4" fill="#a7f3d0"/>`).join("")}<text x="${p}" y="${H-5}">${esc(fmtShort(new Date(hours[0].h*1000)))}</text><text x="${W-48}" y="${H-5}">${esc(fmtShort(new Date(hours[hours.length-1].h*1000)))}</text></svg><div class="chart-caption"><span>${esc(label)}</span><span>${Math.round(mn)}–${Math.round(mx)} bpm</span></div></div>`;
+}
+function barsCard(rows,valueFn,labelFn,formatFn){
+  if(!rows.length)return ""; const vals=rows.map(valueFn).filter(v=>Number.isFinite(v)&&v>0),max=Math.max(...vals,1);
+  return `<div class="bars">${rows.map(r=>{const v=Number(valueFn(r))||0;return `<div class="bar-col"><div class="bar-value">${esc(formatFn?formatFn(v):v)}</div><div class="bar-fill" style="height:${Math.max(4,v/max*65)}px;opacity:${v?1:.25}"></div><div class="bar-label">${esc(labelFn(r))}</div></div>`;}).join("")}</div>`;
+}
+function latestByDate(rows){return (rows||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));}
+function workoutName(cat){const map={1:"Walk",2:"Run",3:"Hike",4:"Skate",5:"BMX",6:"Bike",7:"Swim",8:"Surf",9:"Kitesurf",10:"Windsurf",11:"Bodyboard",12:"Tennis",13:"Table tennis",14:"Squash",15:"Badminton",16:"Strength",17:"Calisthenics",18:"Elliptical",19:"Pilates",20:"Basketball",21:"Soccer",22:"Football",23:"Rugby",24:"Volleyball",25:"Water polo",26:"Horse riding",27:"Golf",28:"Yoga",29:"Dance",30:"Boxing",31:"Fencing",32:"Wrestling",33:"Martial arts",34:"Ski",35:"Snowboard",36:"Workout",128:"No activity",187:"Row",188:"Zumba",272:"Multi-sport",306:"Indoor walk",307:"Indoor run",308:"Indoor bike",491:"Stairs"};return map[Number(cat)]||"Withings workout";}
+function measureInfo(type){const m={1:["Weight","kg"],4:["Height","m"],5:["Fat-free mass","kg"],6:["Body fat","%"],8:["Fat mass","kg"],9:["Diastolic BP","mmHg"],10:["Systolic BP","mmHg"],11:["Resting HR","bpm"],12:["Temperature","°C"],54:["SpO2","%"],71:["Body temperature","°C"],73:["Skin temperature","°C"],76:["Muscle mass","kg"],77:["Hydration","kg"],88:["Bone mass","kg"],91:["Pulse wave velocity","m/s"],123:["VO2 max","ml/min/kg"],130:["AFib result","code"],135:["QRS interval","ms"],136:["PR interval","ms"],137:["QT interval","ms"],138:["Corrected QT","ms"],139:["AFib PPG result","code"],155:["Vascular age","yrs"],167:["Nerve health score",""],168:["Extracellular water","kg"],169:["Intracellular water","kg"],170:["Visceral fat",""],174:["Segmental fat mass","kg"],175:["Segmental muscle mass","kg"],196:["EDA feet",""]};return m[Number(type)]||[`Measure type ${type}`,""];}
+function seriesInfo(name){const key=String(name).replace(/^Day · |^Sleep · /,"");const m={heart_rate:["Heart rate","bpm"],spo2_auto:["SpO2","%"],rmssd:["HRV / RMSSD","ms"],sdnn1:["HRV / SDNN","ms"],sdnn_1:["HRV / SDNN","ms"],hrv_quality:["HRV quality","code"],rr:["Respiration rate","breaths/min"],core_body_temperature:["Core temperature","°C"],chest_movement_rate:["Chest movement","movements/min"],snoring:["Snoring","min"],mvt_score:["Movement score",""],steps:["Steps",""],distance:["Distance","m"],calories:["Active calories","kcal"],duration:["Duration","s"],elevation:["Elevation","floors"],stroke:["Strokes",""],pool_lap:["Pool laps",""]};return m[key]||[key.replace(/_/g," "),""];}
+function withSleepSource(r){
+  if(!r)return r;
+  const src=(withingsData.sleep||[]).find(x=>x.date===r.date); if(!src)return r;
+  const out=mergeDailyRows([r],[src],1)[0]||r;
+  ["Min","Avg","Max"].forEach(k=>{const v=numericOrNull(src["sleepHr"+k]??src["hr"+k]);if(v!==null&&v>0)out["sleepHr"+k]=v;});
+  return out;
+}
+function withActivitySource(r){
+  if(!r)return r;
+  const src=(withingsData.steps||[]).find(x=>x.date===r.date); if(!src)return r;
+  const out=mergeDailyRows([r],[src],1)[0]||r;
+  ["Min","Avg","Max"].forEach(k=>{const v=numericOrNull(src["activityHr"+k]??src["hr"+k]);if(v!==null&&v>0)out["activityHr"+k]=v;});
+  return out;
+}
 function renderWatch(){
-  const dayStart=new Date(); dayStart.setHours(0,0,0,0);
-  const daySec=Math.floor(dayStart.getTime()/1000);
-  // HR today
-  const todayHours=intradayHours().filter(o=>o.h>=daySec);
-  hrCurveCard("wHrToday", todayHours, "Hourly average with min–max band, from your watch.", 0);
-  // HR during last sleep
-  const sl=rhr.filter(r=>r.sleep!=null&&r.start).pop()||null;
-  if(sl){
-    const night=intradayHours().filter(o=>o.h>=sl.start-3600&&o.h<=sl.end+3600);
-    hrCurveCard("wHrNight", night, "Your heart rate through the night of "+sl.date+".", sl.bpm||null);
-  } else document.getElementById("wHrNight").innerHTML='<p class="muted">No sleep data yet.</p>';
-  // Sleep stages (last 7 nights)
-  (function(){
-    const el=document.getElementById("wStages");
-    const nights=rhr.filter(r=>r.sleep!=null).slice(-7);
-    if(!nights.length){ el.innerHTML='<p class="muted">No sleep data yet.</p>'; return; }
-    const hh=v=>Math.floor(v/60)+"h"+(v%60?" "+(v%60)+"m":"");
-    const rows=nights.slice().reverse().map(r=>{
-      const tot=Math.max(1,(r.deep||0)+(r.light||0)+(r.rem||0)+(r.wake||0));
-      const seg=(v,c)=>v>0?`<div style="background:${c};width:${(v/tot*100).toFixed(1)}%;border-radius:4px"></div>`:"";
-      return `<div class="statline" style="margin-top:8px"><span style="min-width:52px">${r.date}</span>
-        <div style="flex:1;display:flex;gap:2px;height:10px">${seg(r.deep||0,"#2456c4")}${seg(r.light||0,"#7fa4f0")}${seg(r.rem||0,"#9d7bf2")}${seg(r.wake||0,"#5c6a7e")}</div>
-        <b style="min-width:44px;text-align:right">${hh(r.sleep)}</b></div>`;
-    }).join("");
-    el.innerHTML=rows+`<p class="muted" style="margin:8px 0 0"><span style="color:#2456c4">■</span> deep <span style="color:#7fa4f0">■</span> light <span style="color:#9d7bf2">■</span> REM <span style="color:#5c6a7e">■</span> awake · ${nights[nights.length-1].eff?Math.round(nights[nights.length-1].eff)+"% efficiency last night":""}</p>`;
-  })();
-  // Activity (7-day steps + today tiles)
-  (function(){
-    const el=document.getElementById("wActivity");
-    const days=rhr.filter(r=>r.steps!=null).slice(-7);
-    if(!days.length){ el.innerHTML='<p class="muted">No activity data yet.</p>'; return; }
-    const t=rhrToday()||{};
-    const maxS=Math.max(...days.map(r=>r.steps),8000);
-    const bars=days.map(r=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px">
-      <div style="width:70%;max-width:26px;height:${Math.max(4,(r.steps/maxS)*70)}px;border-radius:6px;background:var(--grad);opacity:${r.steps>=8000?1:.5}"></div>
-      <div class="muted" style="font-size:.58rem">${r.date.split(" ")[1]}</div></div>`).join("");
-    el.innerHTML=`<div style="display:flex;gap:10px;margin-bottom:10px">
-        <div class="tile" style="flex:1"><div class="v">${((t.meters||0)/1000).toFixed(1)}</div><div class="l">KM TODAY</div></div>
-        <div class="tile" style="flex:1"><div class="v">${t.kcal||0}</div><div class="l">ACTIVE KCAL</div></div>
-        <div class="tile" style="flex:1"><div class="v">${t.activeMin||0}</div><div class="l">ACTIVE MIN</div></div>
-      </div>
-      <div style="display:flex;gap:4px;height:92px;align-items:flex-end">${bars}</div>
-      <p class="muted" style="margin:6px 0 0">Steps, last ${days.length} days (full bar = 8k goal).</p>`;
-  })();
-  // HRV (7 nights)
-  (function(){
-    const el=document.getElementById("wHrv");
-    const nights=rhr.filter(r=>r.rmssd!=null).slice(-7);
-    if(!nights.length){ el.innerHTML='<p class="muted">No HRV data yet.</p>'; return; }
-    const maxV=Math.max(...nights.map(r=>r.rmssd))*1.15;
-    const bars=nights.map(r=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px">
-      <div class="muted" style="font-size:.58rem">${r.rmssd}</div>
-      <div style="width:70%;max-width:26px;height:${(r.rmssd/maxV)*64}px;border-radius:6px;background:var(--gradb)"></div>
-      <div class="muted" style="font-size:.58rem">${r.date.split(" ")[1]}</div></div>`).join("");
-    const last=nights[nights.length-1];
-    el.innerHTML=`<div class="statline" style="margin-bottom:8px"><span>Last night</span><b>${last.rmssd} ms</b></div>
-      <div style="display:flex;gap:4px;height:92px;align-items:flex-end">${bars}</div>
-      <p class="muted" style="margin:6px 0 0">HRV (rmssd) per night — higher is generally better recovery.</p>`;
-  })();
-  // Workouts
-  (function(){
-    const el=document.getElementById("wWorkouts");
-    const ws=extras.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,5);
-    if(!ws.length){ el.innerHTML='<p class="muted">No workouts yet.</p>'; return; }
-    el.innerHTML=ws.map(e=>{
-      const t2=EXTRA_TYPES.find(x=>x.id===e.type)||{icon:"⌚",name:e.type};
-      return `<div class="statline" style="margin-top:8px"><span>${t2.icon} ${t2.name}</span>
-        <b>${e.min} min · ${e.kcal||"–"} kcal${e.hr?` · HR up to ${e.hr}`:""}</b></div>`;
-    }).join("");
-  })();
+  const el=document.getElementById("watchDashboard"); if(!el)return;
+  const configured=!!(withingsCfg&&withingsCfg.url);
+  const hasImport=!!(withingsData.lastImport||withingsData.lastGenerated||(withingsData.samples||[]).length||(withingsData.sleepSamples||[]).length||(withingsData.sleep||[]).length||(withingsData.steps||[]).length||(withingsData.workouts||[]).length||(withingsData.measures||[]).length);
+  const lastSyncMs=(withingsCfg&&withingsCfg.lastSync)||withingsData.lastImport||0;
+  const synced=!!lastSyncMs||hasImport;
+  const allHours=intradayHours(), rawSamples=intradaySamples();
+  const samples=rawSamples.filter(s=>s.source!=="sleep");
+  const sleepSampleRows=intradaySleepSamples();
+  const derived=hoursFromSamples(samples), sleepDerived=hoursFromSamples(sleepSampleRows);
+  const hours=allHours.length?allHours:derived;
+  const storedSleepHours=intradaySleepHours(), allSleepHours=storedSleepHours.length?storedSleepHours:sleepDerived;
+  const todayKey=dateKey(today);
+  const todayHours=hours.filter(o=>dateKey(Number(o.h))===todayKey);
+  const todaySamples=samples.filter(s=>dateKey(Number(s.h))===todayKey);
+  const latestHr=todayHours.length?Math.round(todayHours[todayHours.length-1].avg):(todaySamples.length?Math.round(Number(todaySamples[todaySamples.length-1].value)):null);
+  const sleepRows=latestByDate(rhr.filter(r=>r.sleep!=null&&Number(r.sleep)>0).map(withSleepSource));
+  const lastSleep=sleepRows[sleepRows.length-1]||null;
+  const rawSteps=latestByDate((withingsData.steps||[]).map(withActivitySource)),stepsRows=latestByDate(rhr.filter(r=>r.steps!=null).map(withActivitySource));
+  const activityRows=stepsRows.length?stepsRows:rawSteps;
+  const todayActivity=activityRows.find(r=>r.date===todayKey), latestActivity=activityRows[activityRows.length-1]||{};
+  const t=todayActivity||latestActivity;
+  const workouts=(withingsData.workouts||[]).slice().sort((a,b)=>epochOf(b.start||b.date)-epochOf(a.start||a.date));
+  const hrvRows=latestByDate((withingsData.hrv&&withingsData.hrv.length?withingsData.hrv:rhr.filter(r=>r.rmssd!=null)));
+  const measures=withingsData.measures||[],devices=withingsData.devices||[];
+  const partial=Array.isArray(withingsData.lastPartial)?withingsData.lastPartial:[];
+  const syncError=String(withingsData.lastError||"");
+  const lastSync=synced?new Date(lastSyncMs||Date.now()).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"not yet";
+  const sourceLabel=devices.length?devices.map(d=>d.model).filter(Boolean).join(" · "):(configured?(synced?"Withings connected":"Withings configured · not synced"):(hasImport?"Withings history imported":"Withings not configured"));
+  const coverageTitle=syncError?"Last sync failed":!configured?"Sync service not configured":!synced?"Waiting for the first sync":partial.length?"Some sources need attention":"Sync completed · source coverage shown below";
+  const coverageText=syncError?syncError:!configured?"Add the worker URL and token in Settings, then run Sync now. No Withings result has been received in this browser.":!synced?"The service is configured, but this browser has not imported a payload yet. Empty cards are not source readings.":`Last app sync: ${lastSync} · ${hours.length} daytime hourly HR points · ${samples.length} daytime raw samples · ${allSleepHours.length} sleep HR points.`;
+  const emptySource=(icon,title,returnedBody)=>emptyCard(icon,title,syncError?"The last sync or payload parse failed. Check the coverage message above and run Sync now; this card is not a zero reading.":!configured?"Connect the sync service in Settings first; no source request has been made.":!synced?"No completed sync has imported this source yet. Run Sync now before interpreting this card.":partial.length?"The last sync reported a source or parsing issue. Check the coverage message above; this card is not a zero reading.":returnedBody);
+  const sleepHr=key=>{
+    if(!lastSleep)return null;
+    const specific=numericOrNull(lastSleep["sleepHr"+key]); if(specific!==null&&specific>0)return specific;
+    const legacy=numericOrNull(lastSleep["hr"+key]); return legacy!==null&&legacy>0?legacy:null;
+  };
+  const activityHr=key=>{
+    const specific=numericOrNull(t["activityHr"+key]); if(specific!==null&&specific>0)return specific;
+    const legacy=numericOrNull(t["hr"+key]);
+    return (t.sleep==null||Number(t.sleep)<=0)&&legacy!==null&&legacy>0?legacy:null;
+  };
+  const activityValue=(key,format)=>{
+    const value=numericOrNull(t[key]); return value===null?"—":format(value);
+  };
+  const activityHrAvg=activityHr("Avg");
+  let html=`<section class="hero animated-in"><div class="eyebrow"><span class="live-dot"></span>Watch intelligence · v19 · ${esc(sourceLabel)}</div><h2>Every signal.<br>One clear view.</h2><div class="hero-sub">Heart rate, sleep architecture, recovery, activity and body composition — with the source status visible.</div><div class="hero-grid"><div class="hero-stat"><div class="hv">${latestHr??"—"}</div><div class="hl">Latest HR</div></div><div class="hero-stat"><div class="hv">${lastSleep?Math.floor(lastSleep.sleep/60)+"h":"—"}</div><div class="hl">Sleep</div></div><div class="hero-stat"><div class="hv">${workouts.length}</div><div class="hl">Workouts</div></div></div><div class="sync-actions"><button class="hero-link" onclick="withingsSyncNow()">↻ Sync now</button><button class="hero-link" onclick="withingsBackfill()">↓ Full history</button></div></section>`;
+  html+=`<div class="coverage ${syncError||!configured||!synced||partial.length?"warn":""}"><span class="cov-icon">${syncError||!configured||!synced||partial.length?"⚠":"✓"}</span><div><b>${esc(coverageTitle)}</b><p>${esc(coverageText)}${partial.length?"<br>"+esc(partial.join(" · ")):""}${synced&&!partial.length&&!syncError?" Empty cards mean the last payload contained no samples for that source; they are not zero readings.":""}</p></div></div>`;
+
+  html+=`<div class="section-head"><h2>Heart rate</h2><span>DAY / NIGHT</span></div><div class="card"><div class="metric-grid three">${metric("Latest average",todayHours.length?todayHours[todayHours.length-1].avg:"—","bpm",todayHours.length?"From the latest hourly bucket":"No daytime series", "accent")}${metric("Day range",todayHours.length?Math.min(...todayHours.map(o=>o.min))+"–"+Math.max(...todayHours.map(o=>o.max)):"—","bpm",todayHours.length+" hourly buckets")}${metric("Raw samples",todaySamples.length||"—","",todaySamples.length?"Stored from this sync":"No raw samples")}</div>${todayHours.length||todaySamples.length?lineChart(todayHours.length?todayHours:derived.filter(o=>dateKey(Number(o.h))===todayKey),"Hourly average · min/max band"):emptySource("♥","No daytime heart-rate series","Withings returned no intraday HR samples for today. Continuous HR depends on the device, wear and granted permissions; workouts and steps can still sync.")}</div>`;
+
+  const nightHours=lastSleep&&lastSleep.start?allSleepHours.filter(o=>o.h>=lastSleep.start-3600&&o.h<=(lastSleep.end||lastSleep.start+8*3600)+3600):allSleepHours.slice(-24);
+  html+=`<div class="section-head"><h2>Sleep & recovery</h2><span>${lastSleep?esc(fmtShort(lastSleep.date)):(nightHours.length?"RAW SLEEP HR":"NO NIGHT DATA")}</span></div><div class="card">${lastSleep?`<div class="metric-grid three">${metric("Time asleep",Math.floor(lastSleep.sleep/60)+"h "+(lastSleep.sleep%60)+"m","",lastSleep.eff?lastSleep.eff+"% efficiency":"Duration returned")}${metric("Sleep HR",sleepHr("Avg")??"—","bpm",sleepHr("Min")?`min ${sleepHr("Min")}${sleepHr("Max")?` · max ${sleepHr("Max")}`:""}`:"No nightly HR aggregate","violet")}${metric("HRV / RMSSD",lastSleep.rmssd||"—","ms",lastSleep.rmssd?"Latest night":"No HRV aggregate")}</div>${nightHours.length?lineChart(nightHours,"Heart rate through the night · sleep samples only"):""}`:(nightHours.length?`<div class="metric-grid">${metric("Raw sleep HR points",nightHours.length,"","No sleep summary; showing raw sleep samples","violet")}</div>${lineChart(nightHours,"Heart rate through the night · sleep samples only")}`:emptySource("☾","No sleep summary returned","The sleep summary endpoint returned no nights in this sync. Raw sleep HR is checked separately; device support and permissions apply."))}`;
+  if(sleepRows.length){const nights=sleepRows.slice(-7).reverse();html+=`<div class="data-list" style="margin-top:13px">${nights.map(r=>{const total=Math.max(1,(r.deep||0)+(r.light||0)+(r.rem||0)+(r.wake||0));const seg=(v,c)=>Number(v)>0?`<div style="width:${Number(v)/total*100}%;background:${c}"></div>`:"";return `<div><div class="data-row"><span>${esc(fmtShort(r.date))}</span><b>${Math.floor(r.sleep/60)}h ${r.sleep%60}m</b></div><div class="stage-track">${seg(r.deep,"#6366f1")}${seg(r.light,"#60a5fa")}${seg(r.rem,"#a78bfa")}${seg(r.wake,"#64748b")}</div><div class="stage-legend"><span><i style="background:#6366f1"></i>Deep ${r.deep||0}m</span><span><i style="background:#60a5fa"></i>Light ${r.light||0}m</span><span><i style="background:#a78bfa"></i>REM ${r.rem||0}m</span><span><i style="background:#64748b"></i>Awake ${r.wake||0}m</span></div></div>`;}).join("")}</div>`;}else html+=`<div style="margin-top:12px">${emptySource("▦","No sleep-stage breakdown","No stage durations were returned. Total sleep, when available, is still shown above.")}</div>`;
+  html+=`</div>`;
+
+  html+=`<div class="section-head"><h2>Activity</h2><span>LAST ${Math.min(7,activityRows.length)||0} DAYS</span></div><div class="card"><div class="metric-grid three">${metric("Steps",activityValue("steps",v=>v.toLocaleString()),"",numericOrNull(t.steps)!==null?"Today / latest day":"No activity returned","accent")}${metric("Distance",activityValue("meters",v=>(v/1000).toFixed(1)),"km",numericOrNull(t.meters)!==null?"From Withings":"No distance returned")}${metric("Active time",activityValue("activeMin",v=>String(v)),"min",numericOrNull(t.activeSec)!==null?Math.round(t.activeSec)+" seconds":numericOrNull(t.activeMin)!==null?"Converted from seconds":"No active-time reading")}</div><div class="metric-grid" style="margin-top:9px">${metric("Active calories",activityValue("kcal",v=>String(v)),"kcal",numericOrNull(t.totKcal)!==null?`Total ${t.totKcal} kcal`:"No calorie reading")}${metric("Elevation",activityValue("elevation",v=>String(v)),"m",activityHrAvg!==null?`Avg HR ${activityHrAvg} bpm`:"No elevation / HR aggregate")}</div>${activityRows.length?barsCard(activityRows.slice(-7),r=>Number(r.steps)||0,r=>shortDay(r.date),v=>v>=1000?(v/1000).toFixed(1)+"k":v):emptySource("↗","No activity history","The activity endpoint returned no daily rows for this window.")}<div class="fine" style="margin-top:8px">Active minutes are calculated as active seconds ÷ 60. Intensity: ${activityValue("softMin",v=>v+"m")} soft · ${activityValue("moderateMin",v=>v+"m")} moderate · ${activityValue("intenseMin",v=>v+"m")} intense.</div></div>`;
+
+  html+=`<div class="section-head"><h2>Heart rate variability</h2><span>RMSSD</span></div><div class="card">${hrvRows.length?`<div class="metric-grid">${metric("Latest HRV",hrvRows[hrvRows.length-1].rmssd,"ms",fmtShort(hrvRows[hrvRows.length-1].date),"violet")}${metric("Nights stored",hrvRows.length,"", "Higher is generally better recovery")}</div>${barsCard(hrvRows.slice(-7),r=>Number(r.rmssd)||0,r=>shortDay(r.date),v=>v+"ms")}`:emptySource("≈","No HRV samples returned","No RMSSD/SDNN series came back from the sleep or intraday endpoints. This is a source-coverage result, not a zero reading.")}</div>`;
+
+  html+=`<div class="section-head"><h2>Workouts</h2><span>${workouts.length} STORED</span></div><div class="card"><div class="workout-list">${workouts.length?workouts.slice(0,12).map(w=>{const dur=Number(w.duration)||Math.max(0,epochOf(w.end)-epochOf(w.start));const day=w.day||dateKey(w.start||w.date);return `<div class="workout-card"><div class="workout-top"><div><div class="workout-name">${esc(workoutName(w.category))}</div><div class="workout-date">${esc(fmtShort(day))}${w.start?` · ${new Date(epochOf(w.start)*1000).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`:""}</div></div><div class="workout-kcal">${Number(w.calories)||0} kcal</div></div><div class="workout-meta"><span class="chip">${dur?Math.round(dur/60)+" min":"duration n/a"}</span>${Number(w.hr)?`<span class="chip good">avg ${w.hr} bpm</span>`:""}${Number(w.hrMin)?`<span class="chip">min ${w.hrMin}</span>`:""}${Number(w.hrMax)?`<span class="chip">max ${w.hrMax}</span>`:""}${Number(w.steps)?`<span class="chip">${Number(w.steps).toLocaleString()} steps</span>`:""}${Number(w.distance)?`<span class="chip">${(Number(w.distance)/1000).toFixed(2)} km</span>`:""}${Number(w.spo2)?`<span class="chip">SpO2 ${w.spo2}%</span>`:""}</div></div>`;}).join(""):emptySource("⌚","No workouts stored","The workout endpoint returned no rows. Once workouts arrive, duration and HR fields appear here.")}</div></div>`;
+
+  const latestMeasures={}; measures.forEach(m=>{const k=String(m.type);if(!latestMeasures[k]||epochOf(m.ts||m.date)>=epochOf(latestMeasures[k].ts||latestMeasures[k].date))latestMeasures[k]=m;});
+  html+=`<div class="section-head"><h2>Body measurements</h2><span>${measures.length} READINGS</span></div><div class="card">${Object.keys(latestMeasures).length?`<div class="metric-grid">${Object.values(latestMeasures).slice(-8).reverse().map(m=>{const info=measureInfo(m.type);return metric(info[0],Number(m.value).toLocaleString(),info[1],fmtShort(m.date));}).join("")}</div>`:emptySource("◈","No body measurements returned","Weight, body composition and other measure types will appear here when Withings returns them.")}</div>`;
+
+  const extraMetrics={};
+  Object.entries(withingsData.intradayMetrics||{}).forEach(([k,arr])=>{if(arr&&arr.length)extraMetrics["Day · "+k]=arr;});
+  Object.entries(withingsData.sleepMetrics||{}).forEach(([k,arr])=>{if(arr&&arr.length)extraMetrics["Sleep · "+k]=arr;});
+  const metricNames=Object.keys(extraMetrics);
+  html+=`<div class="section-head"><h2>More watch metrics</h2><span>DAY + SLEEP RAW SERIES</span></div><div class="card">${metricNames.length?`<div class="metric-grid">${metricNames.map(k=>{const arr=extraMetrics[k],last=arr[arr.length-1],info=seriesInfo(k);return metric(k.replace(/_/g," "),Number(last.value).toLocaleString(),info[1],`${arr.length} samples · ${fmtShort(new Date((Number(last.h)||0)*1000))}`);}).join("")}</div>`:emptySource("＋","No extra watch metrics","SpO2, HRV, respiration, temperature, snoring and movement are requested when the device and Withings plan expose them.")}</div>`;
+  html+=`<div class="section-head"><h2>Device & coverage</h2><span>SOURCE DIAGNOSTICS</span></div><div class="card"><div class="data-list">${devices.length?devices.map(d=>`<div class="data-row"><span>${esc(d.brand||"Withings")} · ${esc(d.model||"Device")}</span><b>model ${esc(d.model_id||"—")}</b></div>`).join(""):`<div class="data-row"><span>Device metadata</span><b>Not returned</b></div>`}<div class="data-row"><span>History</span><b>${rhr.length} daily records</b></div><div class="data-row"><span>Raw HR samples</span><b>${samples.length}</b></div><div class="data-row"><span>Last payload</span><b>${withingsData.lastGenerated?fmtShort(new Date(withingsData.lastGenerated*1000)):"—"}</b></div></div><p class="fine" style="margin-top:10px">Withings only returns metrics supported by the connected device and your authorized scopes. The app requests summaries, raw sleep, intraday activity, workouts, body measures and device metadata independently so one unsupported endpoint does not blank the whole dashboard.</p></div>`;
+  el.innerHTML=html;
 }
 function nightCard(){
-  const t=rhrToday(); if(!t||t.sleep==null) return "";
+  const todayRow=rhrToday();
+  const selected=todayRow&&todayRow.sleep!=null&&Number(todayRow.sleep)>0?todayRow:rhr.slice().reverse().find(r=>r.sleep!=null&&Number(r.sleep)>0);
+  const t=withSleepSource(selected);
+  if(!t) return "";
   const hh=v=>Math.floor(v/60)+"h "+(v%60)+"m";
   const hasStages=(t.deep||t.light||t.rem);
   const total=Math.max(1,(t.deep+t.light+t.rem+t.wake)||t.sleep);
@@ -1338,7 +1669,7 @@ function nightCard(){
     <div class="muted" style="font-size:.7rem;margin-bottom:8px"><span style="color:#2456c4">■</span> deep ${hh(t.deep||0)} &nbsp;<span style="color:#7fa4f0">■</span> light ${hh(t.light||0)} &nbsp;<span style="color:#9d7bf2">■</span> REM ${hh(t.rem||0)} &nbsp;<span style="color:#828d9f">■</span> awake ${hh(t.wake||0)}</div>`:""}
     <div class="statline"><span>Slept</span><b>${hh(t.sleep)}</b></div>
     ${t.bed?`<div class="statline" style="margin-top:6px"><span>In bed</span><b>${hh(t.bed)}</b></div>`:""}
-    ${t.bpm?`<div class="statline" style="margin-top:6px"><span>Sleeping HR</span><b>${t.bpm} bpm</b></div>`:""}
+    ${(t.sleepHrAvg||t.hrAvg||t.bpm)?`<div class="statline" style="margin-top:6px"><span>Sleeping HR</span><b>${t.sleepHrAvg||t.hrAvg||t.bpm} bpm${t.sleepHrMin||t.hrMin?` · min ${t.sleepHrMin||t.hrMin}`:""}${t.sleepHrMax||t.hrMax?` · max ${t.sleepHrMax||t.hrMax}`:""}</b></div>`:""}
     ${t.rmssd?`<div class="statline" style="margin-top:6px"><span>HRV (rmssd)</span><b>${t.rmssd} ms</b></div>`:""}
   </div>`;
 }
@@ -1373,6 +1704,7 @@ function weekRecap(){
   </div>`;
 }
 function renderHome(){
+  renderHomeHero();
   const rd=readiness();
   const rc=document.getElementById("readinessCard");
   if(rd){
@@ -1399,7 +1731,7 @@ function renderHome(){
   const daysAway = Math.round((d-today)/DAY_MS);
   const when = isToday ? "Today" : (daysAway===1?"Tomorrow":"in "+daysAway+" days");
   el.innerHTML = `
-  <div class="card" ${isToday?'style="border-color:rgba(255,138,76,.5);background:linear-gradient(180deg,#fff5ec,#fff)"':""}>
+  <div class="card" ${isToday?'style="border-color:var(--softBrd);background:linear-gradient(180deg,var(--soft),var(--card))"':""}>
     <div style="display:flex;gap:11px;align-items:flex-start">
       ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:24px"></span>'}
       <div style="flex:1;min-width:0">
@@ -1543,7 +1875,7 @@ function openDay(i){
       ${p.work?`<input type="checkbox" class="chk" ${doneB?"checked":""} data-i="${i}">`:'<span style="width:24px"></span>'}
       <div style="flex:1;min-width:0">
         <span class="title">${p.icon} ${p.title}</span><span class="phase ${ph.cls}">${ph.name}</span>${p.zone?`<span class="zt">${p.zone} bpm</span>`:""}
-        <div class="det">${fmt(d)} · Day ${i+1} of 30</div>
+        <div class="det">${fmtShort(d)} · Day ${i+1} of 30</div>
         <div class="det">${p.detail}</div>
         ${missed?'<div class="det" style="color:var(--warn)">Missed — rescheduled to your next rest day.</div>':""}
         ${TIPS[p.work]?`<div class="full">${TIPS[p.work]}</div>`:""}
@@ -1622,7 +1954,7 @@ function renderProg(){
       <text x="${W2-30}" y="${H2-30-(420/maxS)*(H2-38)}" fill="#ef5350" style="font-size:8px">7h</text>
       ${sl.map((r,ix)=>{ const h=Math.max(3,(r.sleep/maxS)*(H2-38));
         return `<rect x="${pad2+ix*(bw2+6)}" y="${H2-26-h}" width="${bw2}" height="${h}" rx="4" fill="url(#g1)" opacity="${r.sleep<420?0.45:1}"/>
-        <text x="${pad2+ix*(bw2+6)+bw2/2}" y="${H2-14}" text-anchor="middle" style="font-size:7px">${r.date.split(" ")[1]}</text>`; }).join("")}
+        <text x="${pad2+ix*(bw2+6)+bw2/2}" y="${H2-14}" text-anchor="middle" style="font-size:7px">${shortDay(r.date)}</text>`; }).join("")}
     </svg>`;
   } else document.getElementById("sleepChart").innerHTML='<p class="muted">Log sleep in Today (or import Withings) to see your last 14 nights (red line = 7h minimum).</p>';
   if(wt.length>=2){
@@ -1646,7 +1978,7 @@ function renderProg(){
       <text x="${W3-56}" y="${H3-30-(goal/maxS)*(H3-38)}" fill="#22b07d" style="font-size:8px">8k goal</text>
       ${stp.map((r,ix)=>{ const h=Math.max(3,(r.steps/maxS)*(H3-38));
         return `<rect x="${p3+ix*(bw3+6)}" y="${H3-26-h}" width="${bw3}" height="${h}" rx="4" fill="url(#g1)" opacity="${r.steps<goal?0.45:1}"/>
-        <text x="${p3+ix*(bw3+6)+bw3/2}" y="${H3-14}" text-anchor="middle" style="font-size:7px">${r.date.split(" ")[1]}</text>`; }).join("")}
+        <text x="${p3+ix*(bw3+6)+bw3/2}" y="${H3-14}" text-anchor="middle" style="font-size:7px">${shortDay(r.date)}</text>`; }).join("")}
     </svg><p class="muted" style="margin:4px 0 0">Daily steps from your Withings watch (green line = 8,000).</p>`;
   } else document.getElementById("stepsChart").innerHTML='<p class="muted">Sync your Withings watch to see your daily steps here.</p>';
   // Today's watch stats (tiles above the steps chart)
@@ -1735,7 +2067,7 @@ function renderProg(){
 function renderRhr(){
   const el=document.getElementById("rhrChart");
   const cutoff=state.start-7*DAY_MS;
-  const d=rhr.filter(r=>new Date(r.date)>=cutoff).slice(-30);
+  const d=rhr.filter(r=>dateKey(r.date)>=dateKey(cutoff)).slice(-30);
   if(d.length<2){ el.innerHTML=""; return; }
   const W=320,H=100,pad=26;
   const vals=d.map(r=>r.bpm); let min=Math.max(40,Math.min(...vals)-4), max=Math.min(100,Math.max(...vals)+4);
@@ -1753,8 +2085,8 @@ function renderRhr(){
     <defs><linearGradient id="g2" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#a7f3d0"/></linearGradient></defs>
     ${d.map((r,i)=>`<circle cx="${x(i)}" cy="${y(r.bpm)}" r="2.5" fill="#ffb27a"/>`).join("")}
-    <text x="${pad}" y="${H-6}">${d[0].date}</text>
-    <text x="${W-44}" y="${H-6}">${d[d.length-1].date}</text>
+    <text x="${pad}" y="${H-6}">${fmtShort(d[0].date)}</text>
+    <text x="${W-44}" y="${H-6}">${fmtShort(d[d.length-1].date)}</text>
   </svg>`;
 }
 
@@ -2337,12 +2669,14 @@ function wireLng(){
 
 // ---------- render all ----------
 function renderAll(){
-  document.getElementById("rangeLabel").textContent = fmt(dayDate(0))+" – "+fmt(dayDate(29))+" · 30 days";
+  document.getElementById("rangeLabel").textContent = fmtShort(dayDate(0))+" – "+fmtShort(dayDate(29))+" · 30 days";
   document.getElementById("todayBadge").textContent = TODAY;
-  renderHome();
+  renderHomeHero(); renderHome();
+  if(!document.getElementById("viewWatch").classList.contains("hidden")) renderWatch();
   if(!document.getElementById("viewCal").classList.contains("hidden")) renderCal();
   if(!document.getElementById("viewProg").classList.contains("hidden")) renderProg();
   if(!document.getElementById("viewTrain").classList.contains("hidden")) renderTrain();
+  if(!document.getElementById("viewSet").classList.contains("hidden")) renderWithingsCard();
 }
 
 document.getElementById("extraMin").addEventListener("input", updateExtraKcal);
@@ -2358,9 +2692,11 @@ document.body.addEventListener("click", function(e){
 wireLng();
 reschedule();
 renderAll();
-if (withingsCfg && withingsCfg.url && Date.now()-(withingsCfg.lastSync||0) > 6*3600*1000){
-  withingsSyncNow(true);
+if (withingsCfg && withingsCfg.url) {
+  if (Date.now()-(withingsCfg.lastSync||0) > 6*3600*1000) withingsSyncNow(true);
+  else if (!withingsCfg.historyLoaded && !historyRunning) setTimeout(()=>withingsBackfill(true), 500);
 }
 </script>
 </body>
 </html>
+
