@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v10)
+ * Withings sync service for Cardio & VO2 (v11)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -94,6 +94,7 @@ async function buildPayload(env) {
     ["steps", () => fetchSteps(tokens, 7)],
     ["workouts", () => fetchWorkouts(tokens, 30)],
     ["hrv", () => fetchHrv(tokens, 7)],
+    ["intraday", () => fetchIntraday(tokens, 2)],
   ];
   const results = await Promise.allSettled(tasks.map(([, fn]) => fn()));
   results.forEach((r, i) => {
@@ -105,10 +106,11 @@ async function buildPayload(env) {
   return {
     rhr: Object.entries(meas.rhr).map(([date, v]) => ({ date: date, bpm: v.v })),
     weight: Object.entries(meas.weight).map(([date, v]) => ({ date: date, weight: v.v })),
-    sleep: Object.entries(sleep).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0, deep: v.deep || 0, light: v.light || 0, rem: v.rem || 0, wake: v.wake || 0, eff: v.eff || 0, bed: v.bed || 0 })),
+    sleep: Object.entries(sleep).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0, deep: v.deep || 0, light: v.light || 0, rem: v.rem || 0, wake: v.wake || 0, eff: v.eff || 0, bed: v.bed || 0, start: v.start || 0, end: v.end || 0 })),
     steps: Object.entries(parts.steps || {}).map(([date, s]) => ({ date: date, steps: s.steps || 0, meters: s.meters || 0, kcal: s.kcal || 0, totKcal: s.totKcal || 0, activeMin: s.activeMin || 0 })),
     workouts: parts.workouts || [],
     hrv: parts.hrv || [],
+    intraday: parts.intraday || [],
     partial: partial,
   };
 }
@@ -168,6 +170,8 @@ async function fetchSleep(tokens, startSec) {
       const d2 = s.data || {};
       const rec = {
         min: min,
+        start: s.startdate || 0,
+        end: s.enddate || 0,
         hrMin: Math.round(d2.hr_min || 0),
         deep: Math.round((d2.deepsleepduration || 0) / 60),
         light: Math.round((d2.lightsleepduration || 0) / 60),
@@ -223,6 +227,40 @@ async function fetchHrv(tokens, days) {
     }
   });
   return Object.entries(hrv).map(([date, v]) => ({ date: date, rmssd: Math.round((v.sum / v.n) * 10) / 10 }));
+}
+
+// Intraday heart rate: v2/measure getintradayactivity, aggregated per hour
+async function fetchIntraday(tokens, days) {
+  const out = [];
+  let offset = 0, more = true, guard = 0;
+  const hours = {};
+  while (more && guard++ < 20) {
+    const d = await apiPost("/v2/measure", new URLSearchParams({
+      action: "getintradayactivity",
+      access_token: tokens.access_token,
+      startdate: String(Math.floor(Date.now() / 1000) - days * 86400),
+      enddate: String(Math.floor(Date.now() / 1000)),
+      data_fields: "heart_rate",
+      offset: String(offset),
+    }), "Intraday API");
+    const b = d.body || {};
+    let series = [];
+    if (b.series) series = Array.isArray(b.series) ? b.series : [b.series];
+    series.forEach((s) => {
+      const hr = (s.data && s.data.heart_rate) || 0;
+      if (hr > 30 && s.startdate) {
+        const hk = Math.floor(s.startdate / 3600) * 3600;
+        if (!hours[hk]) hours[hk] = { h: hk, n: 0, sum: 0, min: 999, max: 0 };
+        const o = hours[hk];
+        o.n++; o.sum += hr;
+        if (hr < o.min) o.min = hr;
+        if (hr > o.max) o.max = hr;
+      }
+    });
+    more = b.more === true || b.more === 1;
+    offset = b.offset || 0;
+  }
+  return Object.values(hours).map((o) => ({ h: o.h, avg: Math.round(o.sum / o.n), min: o.min, max: o.max })).sort((a, b2) => a.h - b2.h);
 }
 
 // Workouts: v2/measure getworkouts (paginated)
@@ -331,7 +369,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v10 debug ==="];
+      const lines = ["=== withings-sync v11 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -373,6 +411,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v10. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v11. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
