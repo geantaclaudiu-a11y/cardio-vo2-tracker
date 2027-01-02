@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v12)
+ * Withings sync service for Cardio & VO2 (v13)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -369,7 +369,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v12 debug ==="];
+      const lines = ["=== withings-sync v13 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -446,6 +446,32 @@ export default {
       }
     }
 
+    // Plain-text sync report (counts only, no sensitive data)
+    if (url.pathname === "/report") {
+      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
+        return jerr("Invalid or missing token", 401);
+      }
+      try {
+        if (!env.WITHINGS_KV) return txt("KV binding missing");
+        const d = await buildPayload(env);
+        const cacheNote = await cachedPayload(env) ? "served-from-cache: yes" : "served-from-cache: no (fresh build)";
+        return txt([
+          "=== withings-sync v13 report ===",
+          "rhr days: " + d.rhr.length,
+          "weight days: " + d.weight.length,
+          "sleep days: " + d.sleep.length,
+          "step days: " + d.steps.length,
+          "workouts: " + d.workouts.length,
+          "hrv nights: " + d.hrv.length,
+          "intraday hours: " + d.intraday.length,
+          cacheNote,
+          "partial: " + (d.partial && d.partial.length ? d.partial.join(" | ") : "none"),
+        ].join("\n"));
+      } catch (e) {
+        return txt("REPORT ERROR: " + (e.message || e));
+      }
+    }
+
     if (url.pathname === "/api/measurements") {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
@@ -462,6 +488,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v12. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v13. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
