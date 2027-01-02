@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v13)
+ * Withings sync service for Cardio & VO2 (v14)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -120,7 +120,7 @@ async function cachedPayload(env) {
   if (raw) {
     try {
       const c = JSON.parse(raw);
-      if (c.t > Date.now() / 1000 - CACHE_MAX_AGE) return c.d;
+      if (c.t > Date.now() / 1000 - CACHE_MAX_AGE && !(c.d && c.d.partial && c.d.partial.length)) return c.d;
     } catch (e) {}
   }
   return null;
@@ -193,7 +193,7 @@ async function fetchSteps(tokens, startSec, endSec) {
     access_token: tokens.access_token,
     startdateymd: ymd(new Date(startSec * 1000)),
     enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
-    data_fields: "steps,distance,calories,totalcalories,active_minutes",
+    data_fields: "steps,distance,calories,totalcalories,active",
   }), "Activity API");
   const steps = {};
   ((d.body && d.body.activities) || []).forEach((a) => {
@@ -202,7 +202,7 @@ async function fetchSteps(tokens, startSec, endSec) {
       meters: Math.round(a.distance || 0),
       kcal: Math.round(a.calories || 0),
       totKcal: Math.round(a.totalcalories || 0),
-      activeMin: Math.round(a.active_minutes || 0),
+      activeMin: Math.round(a.active || 0),
     };
   });
   return steps;
@@ -369,7 +369,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v13 debug ==="];
+      const lines = ["=== withings-sync v14 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -454,9 +454,10 @@ export default {
       try {
         if (!env.WITHINGS_KV) return txt("KV binding missing");
         const d = await buildPayload(env);
-        const cacheNote = await cachedPayload(env) ? "served-from-cache: yes" : "served-from-cache: no (fresh build)";
+        await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d: d }));
+        const cacheNote = "cache refreshed by this report";
         return txt([
-          "=== withings-sync v13 report ===",
+          "=== withings-sync v14 report ===",
           "rhr days: " + d.rhr.length,
           "weight days: " + d.weight.length,
           "sleep days: " + d.sleep.length,
@@ -488,6 +489,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v13. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v14. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
