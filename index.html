@@ -240,17 +240,13 @@ summary { cursor:pointer; }
   <details class="disclosure" id="profileDetails">
     <summary>Profile &amp; fitness inputs <span class="summary-note">For the estimate</span></summary>
     <div class="details-body">
-      <p class="details-intro">Fitness age is a rough aerobic-fitness comparison, not biological age. An entered measured or watch VO₂max overrides the non-exercise equation. The equation uses the published men's or women's coefficients.</p>
+      <p class="details-intro">Fitness age is a rough aerobic-fitness comparison, not biological age. Sex, age, resting HR and the activity index come from your synced Withings data; only waist is entered here. An entered measured or watch VO₂max overrides the equation, which uses the published men's or women's coefficients.</p>
       <form id="profileForm" onsubmit="saveProfile(event)">
         <div class="form-grid">
-          <div class="field"><label for="pAge">Age (20 to 90)</label><input type="number" id="pAge" inputmode="numeric" min="20" max="90" step="1" placeholder="Update yearly"></div>
-          <div class="field"><label for="pSex">VO₂max equation</label><select id="pSex"><option value="">Not set</option><option value="men">Men's equation</option><option value="women">Women's equation</option></select></div>
+          <div class="field span2"><label>Sex &amp; age (from Withings)</label><div class="form-status" id="syncIdentity">Waiting for Withings sync…</div></div>
           <div class="field"><label for="pWaist">Waist (cm)</label><input type="number" id="pWaist" inputmode="decimal" min="40" max="200" step="0.1" placeholder="40 to 200"></div>
           <div class="field"><label for="pRhr">Resting HR override (bpm)</label><input type="number" id="pRhr" inputmode="numeric" min="25" max="120" step="1" placeholder="Optional, 45-day window"></div>
           <div class="field span2"><label for="pVo2">Measured or watch VO₂max (mL/kg/min)</label><input type="number" id="pVo2" inputmode="decimal" min="10" max="95" step="0.1" placeholder="Optional, 10 to 95; overrides equation"></div>
-          <div class="field span2"><label for="pFrequency">Activity frequency</label><select id="pFrequency"><option value="">Not set</option><option value="0">Less than once per week</option><option value="1">Once per week</option><option value="2">2 to 3 times per week</option><option value="3">Almost daily</option></select></div>
-          <div class="field"><label for="pIntensity">Activity intensity</label><select id="pIntensity"><option value="">Not set</option><option value="0">Easy / no sweat</option><option value="5">Heavy breathing + sweating</option><option value="10">Near exhaustion</option></select></div>
-          <div class="field"><label for="pDuration">Activity duration</label><select id="pDuration"><option value="">Not set</option><option value="1">30 minutes or less</option><option value="1.5">More than 30 minutes</option></select></div>
         </div>
         <div class="button-row"><button class="primary" type="submit">Save profile</button></div>
         <div class="form-status" id="profileStatus">A recent daily resting HR is used when no override is set. Missing equation inputs stay missing.</div>
@@ -296,7 +292,7 @@ summary { cursor:pointer; }
     <div class="details-body">
       <div class="method-list">
         <div><b>Wellness readiness.</b> Four equally weighted components use the latest 7 days. Sleep needs 3 nights, activity needs 4 valid days, recovery compares recent values with days 8 to 28, and check-in needs 2 days. At least 2 components are required. Missing components are excluded, not zeroed.</div>
-        <div><b>Fitness age.</b> The Nes non-exercise equation estimates VO₂max from age, waist, resting HR and a 0 to 45 activity index. An entered VO₂max can override it. HUNT reference means are linearly interpolated between decade points. This interpolation is an app approximation.</div>
+        <div><b>Fitness age.</b> The Nes non-exercise equation estimates VO₂max from age, waist, resting HR and a 0 to 45 activity index derived from your synced Withings data. Sex and age come from your Withings account profile. An entered VO₂max can override it. HUNT reference means are linearly interpolated between decade points. This interpolation is an app approximation.</div>
         <div><b>Uncertainty.</b> The equation's standard error of estimate is shown as model error, not a confidence interval. Small changes are not presented as progress because non-exercise equations can detect longitudinal change poorly.</div>
         <div><b>Scope.</b> This page offers general wellness information for adults, not diagnosis or treatment. It does not triage symptoms. Seek urgent care for emergency symptoms and discuss persistent or concerning changes with a qualified clinician.</div>
       </div>
@@ -311,7 +307,7 @@ summary { cursor:pointer; }
     </div>
   </details>
 
-  <footer class="footer"><div>Wellness app v21 · sync service v16</div><div>General wellness guidance only · No diagnosis · No advertising trackers</div></footer>
+  <footer class="footer"><div>Wellness app v22 · sync service v17</div><div>General wellness guidance only · No diagnosis · No advertising trackers</div></footer>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -571,6 +567,59 @@ const WellnessModel = (() => {
     return f * i * d;
   }
 
+  function ageFromBirthdate(birthdate, todayKey) {
+    if (typeof birthdate !== "string") return null;
+    const m = birthdate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return null;
+    const b = m[1] + "-" + m[2] + "-" + m[3];
+    const days = Math.round((Date.parse(todayKey + "T00:00:00Z") - Date.parse(b + "T00:00:00Z")) / 86400000);
+    return days > 0 ? Math.floor(days / 365.25) : null;
+  }
+
+  // App approximation: the questionnaire activity index is derived from the last
+  // 28 days of synced Withings data instead of manual answers.
+  function deriveActivityIndex(map, workouts, todayKey, age) {
+    const hasActivityData = (row) => row &&
+      (num(row.moderateMin) !== null || num(row.intenseMin) !== null || num(row.activeMin) !== null || num(row.steps) !== null);
+    const rowsInWindow = [];
+    map.forEach((row, date) => {
+      const ageDays = daysBetween(todayKey, date);
+      if (ageDays !== null && ageDays >= 0 && ageDays <= 27 && hasActivityData(row)) rowsInWindow.push(row);
+    });
+    if (!rowsInWindow.length) return null;
+    const modEq = (row) => {
+      const mod = num(row.moderateMin) || 0, intense = num(row.intenseMin) || 0;
+      return (mod > 0 || intense > 0) ? mod + 2 * intense : (num(row.activeMin) || 0);
+    };
+    const activeDays = rowsInWindow.filter((row) => modEq(row) >= 30).length;
+    const intenseDays = rowsInWindow.filter((row) => (num(row.intenseMin) || 0) >= 20).length;
+    const longDays = rowsInWindow.filter((row) => modEq(row) >= 60).length;
+    const perWeek = activeDays / 4;
+    const frequency = perWeek < 0.75 ? 0 : perWeek < 1.5 ? 1 : perWeek < 4.5 ? 2 : 3;
+
+    const maxHr = age !== null && age > 0 ? 220 - age : 185;
+    const nowSec = Date.now() / 1000;
+    const recentWorkouts = (workouts || []).filter((w) => num(w.hr) > 0 && num(w.duration) > 600 && num(w.start) > nowSec - 28 * 86400);
+    const workoutHrs = recentWorkouts.map((w) => num(w.hr)).sort((a, b) => a - b);
+    let intensity = 0, assumed = false;
+    if (workoutHrs.length) {
+      const top = workoutHrs[workoutHrs.length - 1];
+      intensity = top >= 0.75 * maxHr ? 10 : top >= 0.6 * maxHr ? 5 : 0;
+    } else if (intenseDays > 0) intensity = 10;
+    else if (activeDays > 0) { intensity = 5; assumed = true; }
+
+    let duration = 1;
+    if (recentWorkouts.length) {
+      const durations = recentWorkouts.map((w) => num(w.duration)).sort((a, b) => a - b);
+      duration = durations[Math.floor(durations.length / 2)] > 1800 ? 1.5 : 1;
+    } else if (longDays > 0) duration = 1.5;
+
+    const pa = frequency * intensity * duration;
+    const note = "last 28 days: " + activeDays + " active days" +
+      (assumed ? "; intensity assumed moderate (no workout HR available)" : "");
+    return { pa, note };
+  }
+
   function estimateVo2(sex, age, waistCm, rhr, pa) {
     const a = num(age), w = num(waistCm), r = num(rhr), p = num(pa);
     if (!["men", "women"].includes(sex) || a === null || a < 20 || a > 90 ||
@@ -630,30 +679,35 @@ const WellnessModel = (() => {
     return candidates[0] || null;
   }
 
-  function computeFitness(profile, rows, todayKey) {
+  function computeFitness(profile, rows, todayKey, workouts) {
     profile = profile || {};
     const map = rowMap(rows);
-    const sex = ["men", "women"].includes(profile.sex) ? profile.sex : null;
+    const syncSex = ["men", "women"].includes(profile.syncSex) ? profile.syncSex : null;
+    const sex = syncSex || (["men", "women"].includes(profile.sex) ? profile.sex : null);
+    const syncAge = ageFromBirthdate(profile.syncBirthdate, todayKey);
+    const age = syncAge !== null ? syncAge : num(profile.age);
     const enteredRaw = num(profile.vo2max);
     const entered = enteredRaw !== null && enteredRaw >= 10 && enteredRaw <= 95 ? enteredRaw : null;
     const latest = latestRhr(profile, map, todayKey);
     const missing = [];
-    let vo2 = null, source = null, see = null, pa = null, error = "";
+    let vo2 = null, source = null, see = null, pa = null, error = "", paNote = null;
 
     if (enteredRaw !== null && entered === null) {
       error = "Entered VO₂max must be between 10 and 95 mL/kg/min.";
     } else if (entered !== null) {
       vo2 = entered;
       source = "entered";
-      if (!sex) missing.push("equation sex");
+      if (!sex) missing.push("sex from Withings (sync)");
     } else {
-      const age = num(profile.age), waist = num(profile.waistCm);
-      if (!sex) missing.push("equation sex");
-      if (age === null || age < 20 || age > 90) missing.push("age (20 to 90)");
+      const waist = num(profile.waistCm);
+      if (!sex) missing.push("sex from Withings (sync)");
+      if (age === null || age < 20 || age > 90) missing.push("age from Withings birthdate (sync)");
       if (waist === null || waist < 40 || waist > 200) missing.push("waist (40 to 200 cm)");
       if (!latest) missing.push("resting HR from the last 45 days");
-      pa = paIndex(profile.frequency, profile.intensity, profile.duration);
-      if (pa === null) missing.push("all three activity answers");
+      const derived = deriveActivityIndex(map, workouts, todayKey, age);
+      if (!derived) missing.push("activity data from the last 28 days (sync Withings)");
+      pa = derived ? derived.pa : null;
+      paNote = derived ? derived.note : null;
       if (!missing.length) {
         const estimated = estimateVo2(sex, age, waist, latest.value, pa);
         if (estimated === null) error = "The equation produced an implausible estimate. Check the inputs rather than relying on a clamped value.";
@@ -662,18 +716,17 @@ const WellnessModel = (() => {
     }
 
     const converted = vo2 !== null && sex ? fitnessAge(sex, vo2) : { age: null, label: null };
-    const ageValue = num(profile.age);
-    const reference = sex && ageValue !== null && ageValue >= 20 && ageValue <= 90 ? referenceMean(sex, ageValue) : null;
+    const reference = sex && age !== null && age >= 20 && age <= 90 ? referenceMean(sex, age) : null;
     const range = vo2 !== null && sex && see !== null ? {
       younger: fitnessAge(sex, vo2 + see),
       older: fitnessAge(sex, vo2 - see)
     } : null;
     return {
-      vo2, roundedVo2: round(vo2, 1), source, see, pa,
+      vo2, roundedVo2: round(vo2, 1), source, see, pa, paNote,
       fitnessAge: converted, range, reference,
       rhr: latest, missing, error,
       belowReference: !!(vo2 !== null && reference && vo2 < reference.mean),
-      age: num(profile.age)
+      sex, age
     };
   }
 
@@ -921,6 +974,17 @@ function importPayload(d){
   withingsData.lastGenerated=d.generatedAt||0; withingsData.lastImport=Date.now();
   save("ft30b_withings_data",withingsData);
 
+  // Equation sex and age come from the Withings account profile, refreshed on every sync.
+  if (d.user && typeof d.user === "object") {
+    const patch = {};
+    if (d.user.sex === "men" || d.user.sex === "women") patch.syncSex = d.user.sex;
+    if (typeof d.user.birthdate === "string" && /^\d{4}-\d{2}-\d{2}/.test(d.user.birthdate)) patch.syncBirthdate = d.user.birthdate.slice(0, 10);
+    if (Object.keys(patch).length) {
+      wellnessProfile = { ...wellnessProfile, ...patch, syncAt: Date.now() };
+      save("ft30b_wellness_profile", wellnessProfile);
+    }
+  }
+
   const wLogged=0; // Raw workouts are retained above; no training sessions are created.
   return {n:n,wLogged:wLogged,partial:partialDetails.slice(0,3),partialDetails,stopReason:String(d.stopReason||""),retryAfter:Number(d.retryAfter)||0,waitSeconds:Number(d.waitSeconds)||0,requestCount:Number(d.requestCount)||0};
 }
@@ -1001,7 +1065,7 @@ function currentModel() {
   const key = todayKey();
   const rows = WellnessModel.mergeRows(rhr, wellnessDaily);
   const readiness = WellnessModel.computeReadiness(rows, key, wellnessProfile.age);
-  const fitness = WellnessModel.computeFitness(wellnessProfile, rows, key);
+  const fitness = WellnessModel.computeFitness(wellnessProfile, rows, key, withingsData.workouts || []);
   const advice = WellnessModel.buildAdvice(readiness, fitness);
   return { key, rows, readiness, fitness, advice };
 }
@@ -1063,7 +1127,7 @@ function renderFitness(fitness) {
   if (fitness.vo2 !== null && fitness.source === "entered") mainCopy = "Uses your entered measured or watch VO₂max. Device and laboratory uncertainty still apply.";
   const meta = [];
   if (fitness.source === "equation") {
-    meta.push(`Activity index: ${fixed(fitness.pa, 1)} · Resting HR: ${fixed(fitness.rhr && fitness.rhr.value)} bpm (${esc(fitness.rhr && fitness.rhr.source === "profile" ? "profile override" : "latest daily entry")}${fitness.rhr && fitness.rhr.date ? `, ${esc(fmtShort(fitness.rhr.date))}` : ""}).`);
+    meta.push(`Activity index: ${fixed(fitness.pa, 1)} of 45, derived from synced Withings data (${esc(fitness.paNote || "last 28 days")}) · Resting HR: ${fixed(fitness.rhr && fitness.rhr.value)} bpm (${esc(fitness.rhr && fitness.rhr.source === "profile" ? "profile override" : "latest daily entry")}${fitness.rhr && fitness.rhr.date ? `, ${esc(fmtShort(fitness.rhr.date))}` : ""}).`);
     meta.push(`Standard error of estimate: ±${fixed(fitness.see, 2)} mL/kg/min. Model-error range: ${esc(ageBoundText(fitness.range && fitness.range.younger))} to ${esc(ageBoundText(fitness.range && fitness.range.older))} years. This is not a confidence interval.`);
   }
   if (fitness.reference) meta.push(`Reference mean: ${fixed(fitness.reference.mean, 1)} mL/kg/min at plotting age ${fixed(fitness.reference.ageUsed, 1)}${fitness.reference.bounded ? " (endpoint approximation)" : ""}. Your value is ${fitness.belowReference ? "below" : "at or above"} that mathematical reference.`);
@@ -1116,11 +1180,18 @@ function renderManualStatus() {
 }
 function renderProfileStatus(fitness) {
   const el = document.getElementById("profileStatus"); if (!el) return;
+  const idEl = document.getElementById("syncIdentity");
+  if (idEl) {
+    const sexLabel = fitness.sex === "men" ? "men's equation" : fitness.sex === "women" ? "women's equation" : null;
+    idEl.textContent = sexLabel && fitness.age !== null
+      ? `Synced from Withings: ${sexLabel} · age ${fitness.age} (birthdate ${wellnessProfile.syncBirthdate})`
+      : "Waiting for Withings sync… sex and birthdate come from your Withings account profile.";
+  }
   const notes = [];
   if (wellnessProfile.rhrDate) notes.push(`Resting HR override saved ${fmtShort(wellnessProfile.rhrDate)}`);
   if (wellnessProfile.vo2Date) notes.push(`Entered VO₂max saved ${fmtShort(wellnessProfile.vo2Date)}`);
   if (fitness.missing && fitness.missing.length) notes.push(`Current missing inputs: ${fitness.missing.join(", ")}`);
-  el.textContent = notes.length ? notes.join(" · ") : "A recent daily resting HR is used when no override is set. Missing equation inputs stay missing.";
+  el.textContent = notes.length ? notes.join(" · ") : "Sex, age, resting HR and the activity index come from Withings; only waist is manual. Missing equation inputs stay missing.";
 }
 function renderAll() {
   const model = currentModel();
@@ -1199,14 +1270,9 @@ function saveProfile(event) {
   try {
     const next = { ...wellnessProfile };
     const values = {
-      age: optionalNumber("pAge", "Age", 20, 90, true),
       waistCm: optionalNumber("pWaist", "Waist", 40, 200),
       rhr: optionalNumber("pRhr", "Resting HR override", 25, 120, true),
-      vo2max: optionalNumber("pVo2", "VO₂max", 10, 95),
-      sex: profileSelect("pSex", "Equation", ["men", "women"]),
-      frequency: profileSelect("pFrequency", "Activity frequency", [0, 1, 2, 3]),
-      intensity: profileSelect("pIntensity", "Activity intensity", [0, 5, 10]),
-      duration: profileSelect("pDuration", "Activity duration", [1, 1.5])
+      vo2max: optionalNumber("pVo2", "VO₂max", 10, 95)
     };
     Object.entries(values).forEach(([key, value]) => { if (value === null) delete next[key]; else next[key] = value; });
     if (next.rhr === undefined) delete next.rhrDate;
@@ -1219,9 +1285,7 @@ function saveProfile(event) {
   } catch (error) { toast(error.message || String(error)); }
 }
 function hydrateProfileForm() {
-  setValue("pAge", wellnessProfile.age); setValue("pSex", wellnessProfile.sex);
   setValue("pWaist", wellnessProfile.waistCm); setValue("pRhr", wellnessProfile.rhr); setValue("pVo2", wellnessProfile.vo2max);
-  setValue("pFrequency", wellnessProfile.frequency); setValue("pIntensity", wellnessProfile.intensity); setValue("pDuration", wellnessProfile.duration);
 }
 
 // ---------- CSV and backup ----------

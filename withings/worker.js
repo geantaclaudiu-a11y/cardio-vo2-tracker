@@ -13,7 +13,7 @@ const CORS = {
 const AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2";
 const TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2";
 const API = "https://wbsapi.withings.net";
-const VERSION = "v16";
+const VERSION = "v17";
 const DAY = 86400;
 const REQUEST_BUDGET = 36; // Leave headroom below Cloudflare's subrequest limit.
 const REQUEST_PACE_MS = 350;
@@ -118,7 +118,7 @@ function conciseError(e) {
   const msg = String(e && e.message || e || "Unknown sync error").replace(/\s+/g, " ").trim();
   return msg.length > 220 ? msg.slice(0, 217) + "..." : msg;
 }
-async function apiPost(path, params, what, tokens) {
+async function apiPost(path, params, what, tokens, method) {
   const s = requestState(tokens);
   if (s.stopReason) throw requestStopError(what, s, s.stopReason, s.waitSeconds);
   if (s.used >= s.budget) throw requestStopError(what, s, "budget", 0);
@@ -127,7 +127,10 @@ async function apiPost(path, params, what, tokens) {
   if (s.stopReason) throw requestStopError(what, s, s.stopReason, s.waitSeconds);
   s.used++;
   s.lastAt = Date.now();
-  const r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params });
+  const useGet = method === "GET";
+  const r = useGet
+    ? await fetch(API + path + "?" + String(params), { method: "GET" })
+    : await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params });
   let d;
   try { d = await parseJson(r, what); }
   catch (e) {
@@ -169,7 +172,7 @@ async function getTokens(env) {
   return t;
 }
 
-const CACHE_KEY = "cache:measurements:v16";
+const CACHE_KEY = "cache:measurements:v17";
 const CACHE_MAX_AGE = 11 * 3600; // seconds; four UTC triggers are filtered to two Eastern syncs
 
 
@@ -332,6 +335,7 @@ function assemblePayload(parts) {
     weight: Object.entries(meas.weight || {}).map(([date, v]) => ({ date, weight: v.v })).sort((a, b) => a.date.localeCompare(b.date)),
     measures: meas.metrics || parts.measures || [],
     devices: parts.devices || [],
+    user: parts.user || null,
     sleep: Object.values(sleep).filter((v) => v.date).sort((a, b) => a.date.localeCompare(b.date)),
     steps,
     workouts: Object.values(workoutMap).sort((a, b) => num(a.start || a.date) - num(b.start || b.date)),
@@ -377,6 +381,7 @@ async function buildPayload(env) {
     ["rawSleep", () => fetchSleepRaw(tokens, now - DAY, now)],
     ["intraday", () => fetchIntraday(tokens, 2)],
     ["devices", () => fetchDevices(tokens)],
+    ["user", () => fetchUser(tokens)],
   ];
   // Sequential calls make the pacing and rate-limit circuit breaker effective.
   for (const [name, fn] of tasks) {
@@ -677,6 +682,24 @@ async function fetchWorkouts(tokens, startSec, endSec, extras = true) {
   return out;
 }
 
+// Account profile: equation sex and birthdate for the app's fitness-age estimate.
+async function fetchUser(tokens) {
+  const d = await apiPost("/user", new URLSearchParams({
+    action: "getbyuserid", access_token: tokens.access_token,
+  }), "User API", tokens, "GET");
+  const body = d.body && typeof d.body === "object" ? d.body : {};
+  const list = rows(body.users);
+  const v = list.length && list[0].value && typeof list[0].value === "object" ? list[0].value : null;
+  if (!v) return { sex: null, birthdate: null };
+  const gender = num(v.gender);
+  const sex = gender === 0 ? "men" : gender === 1 ? "women" : null;
+  let birthdate = null;
+  const bd = v.birthdate;
+  if (typeof bd === "string" && /^\d{4}-\d{2}-\d{2}/.test(bd)) birthdate = bd.slice(0, 10);
+  else { const t = unix(bd); if (t) birthdate = ymd(new Date(t * 1000)); }
+  return { sex, birthdate };
+}
+
 async function fetchDevices(tokens) {
   try {
     const d = await apiPost("/v2/user", new URLSearchParams({ action: "getdevice", access_token: tokens.access_token }), "Devices API", tokens);
@@ -803,6 +826,8 @@ export default {
           catch (e) { parts.partial.push(name + " " + ymd(new Date(cs * 1000)) + ": " + conciseError(e)); }
           return !applyRequestStop(parts, tokens);
         };
+        // Best effort: the account profile is one extra call and must not block history.
+        await attempt("user", from, async () => { parts.user = await fetchUser(tokens); });
         for (let cs = from; cs < to; cs += CHUNK) {
           const ce = Math.min(cs + CHUNK, to);
           // Daily summaries only: no raw-sleep or intraday fan-out in history.
@@ -825,6 +850,7 @@ export default {
         await env.WITHINGS_KV.put(CACHE_KEY, JSON.stringify({ t: Math.floor(Date.now() / 1000), d }));
         return txt([
           "=== withings-sync " + VERSION + " report ===",
+          "account profile: " + (d.user ? (d.user.sex || "sex not set") + ", birthdate " + (d.user.birthdate || "not set") : "not returned by User API"),
           "rhr days: " + d.rhr.length,
           "weight days: " + d.weight.length,
           "body measures: " + d.measures.length,
