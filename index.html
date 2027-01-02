@@ -473,6 +473,7 @@
         <button class="primary small" onclick="withingsSaveCfg()">Save</button>
         <button class="ghost small" onclick="withingsConnect()">Connect account</button>
         <button class="ghost small" onclick="withingsSyncNow()">Sync now</button>
+        <button class="ghost small" onclick="withingsBackfill()">Load full history</button>
         <button class="ghost small" style="color:var(--warn)" onclick="withingsForget()">Forget</button>
       </div>
       <div class="muted" id="wStatus" style="margin-top:10px"></div>
@@ -634,7 +635,7 @@ function upsertRhr(entry){
   const ix=rhr.findIndex(r=>r.date===entry.date);
   if(ix>=0) rhr[ix]={...rhr[ix],...entry}; else rhr.push(entry);
   rhr.sort((a,b)=>new Date(a.date)-new Date(b.date));
-  rhr=rhr.slice(-90); save("ft30b_rhr",rhr);
+  rhr=rhr.slice(-4000); save("ft30b_rhr",rhr);
 }
 function addCheckin(){
   const ri=document.getElementById("rhrInput"), si=document.getElementById("sleepInput"), wi=document.getElementById("weightInput");
@@ -885,6 +886,60 @@ function withingsForget(){
   toast("Withings connection removed");
   renderWithingsCard();
 }
+function importPayload(d){
+  let n=0;
+  (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
+  (d.sleep||[]).forEach(m=>{ const dd=fmt(new Date(m.date)); const cur=rhr.find(r=>r.date===dd);
+    const e2={date:dd, sleep:m.sleep, deep:m.deep||0, light:m.light||0, rem:m.rem||0, wake:m.wake||0, eff:m.eff||0, bed:m.bed||0, start:m.start||0, end:m.end||0};
+    if(m.hrMin>30 && (!cur || !cur.bpm)) e2.bpm=m.hrMin;
+    upsertRhr(e2); n++; });
+  (d.hrv||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), rmssd:m.rmssd}); n++; });
+  if(d.intraday&&d.intraday.length){ save("ft30b_intraday",{updated:Date.now(),hours:d.intraday}); n++; }
+  (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
+  (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps, meters:m.meters||0, kcal:m.kcal||0, totKcal:m.totKcal||0, activeMin:m.activeMin||0}); n++; });
+  let wLogged=0;
+  let wids = load("ft30b_wids", []);
+  (d.workouts||[]).forEach(w=>{
+    if (wids.includes(w.id)) return;
+    const min=Math.round((w.duration||0)/60);
+    if (!min||min<5) return;
+    const t2=EXTRA_TYPES.find(x=>x.id===(W_CATEGORIES[w.category]||"other"))||EXTRA_TYPES[0];
+    const kcal=(w.calories&&w.calories>20)?Math.round(w.calories):kcalOf(min,t2.met,w.hr||0);
+    const hrTxt=(w.hrMin>30&&w.hr>60)?(" · HR "+w.hrMin+"–"+w.hr):((w.hr>60)?" · avg HR "+w.hr:"");
+    extras.push({ ts:w.date*1000, date:fmt(new Date(w.date*1000)), type:t2.id, min, hr:w.hr||0, rpe:0, note:"⌚ Withings"+hrTxt, kcal });
+    wids.push(w.id); wLogged++;
+  });
+  if(wLogged) save("ft30b_extra",extras);
+  save("ft30b_wids",wids);
+  return {n:n, wLogged:wLogged, partial:d.partial||[]};
+}
+
+async function withingsBackfill(){
+  if(!withingsCfg || !withingsCfg.url || !withingsCfg.token){ toast("Save your sync service URL and token first"); return; }
+  toast("Loading full history from Withings…");
+  let to = Date.now();
+  const floor = new Date("2010-01-01").getTime();
+  let total = 0, empty = 0;
+  try{
+    while(to > floor){
+      const u=withingsCfg.url+"/backfill?token="+encodeURIComponent(withingsCfg.token)+"&to="+Math.floor(to/1000)+"&years=2";
+      const res=await fetch(u);
+      if(!res.ok){ let msg="HTTP "+res.status; try{ const ej=await res.json(); if(ej&&ej.error) msg=ej.error; }catch(e2){} throw new Error(msg); }
+      const d=await res.json();
+      const before=total;
+      const r2=importPayload(d);
+      total+=r2.n;
+      const got=(d.rhr||[]).length+(d.sleep||[]).length+(d.weight||[]).length+(d.steps||[]).length+(d.workouts||[]).length+(d.hrv||[]).length;
+      toast("History "+new Date(to).getFullYear()+"… +"+(total-before)+" entries");
+      if(got===0){ empty++; if(empty>=2) break; } else empty=0;
+      to -= 2*365*86400*1000;
+      await new Promise(r=>setTimeout(r,400));
+    }
+    lngAutoFill();
+    renderAll();
+    toast("Full history loaded ✓ "+total+" entries");
+  }catch(e){ toast("History load failed: "+(e.message||e)); }
+}
 async function withingsSyncNow(quiet){
   if(!withingsCfg || !withingsCfg.url){ if(!quiet) toast("Add your sync service URL in Settings first"); return; }
   const uEl=document.getElementById("wUrl"), tEl=document.getElementById("wToken");
@@ -898,35 +953,11 @@ async function withingsSyncNow(quiet){
     const u=withingsCfg.url+"/api/measurements?days=90"+(withingsCfg.token?"&token="+encodeURIComponent(withingsCfg.token):"");
     const res=await fetch(u);
     if(!res.ok){ let msg="HTTP "+res.status; try{ const ej=await res.json(); if(ej&&ej.error) msg=ej.error; }catch(e2){} throw new Error(msg); }
-    const d=await res.json();
-    let n=0;
-    (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
-    (d.sleep||[]).forEach(m=>{ const dd=fmt(new Date(m.date)); const cur=rhr.find(r=>r.date===dd);
-      const e2={date:dd, sleep:m.sleep, deep:m.deep||0, light:m.light||0, rem:m.rem||0, wake:m.wake||0, eff:m.eff||0, bed:m.bed||0, start:m.start||0, end:m.end||0};
-      if(m.hrMin>30 && (!cur || !cur.bpm)) e2.bpm=m.hrMin;
-      upsertRhr(e2); n++; });
-    (d.hrv||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), rmssd:m.rmssd}); n++; });
-    if(d.intraday&&d.intraday.length){ save("ft30b_intraday",{updated:Date.now(),hours:d.intraday}); n++; }
-    (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
-    (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps, meters:m.meters||0, kcal:m.kcal||0, totKcal:m.totKcal||0, activeMin:m.activeMin||0}); n++; });
-    let wLogged=0;
-    let wids = load("ft30b_wids", []);
-    (d.workouts||[]).forEach(w=>{
-      if (wids.includes(w.id)) return;
-      const min=Math.round((w.duration||0)/60);
-      if (!min||min<5) return;
-      const t2=EXTRA_TYPES.find(x=>x.id===(W_CATEGORIES[w.category]||"other"))||EXTRA_TYPES[0];
-      const kcal=(w.calories&&w.calories>20)?Math.round(w.calories):kcalOf(min,t2.met,w.hr||0);
-      const hrTxt=(w.hrMin>30&&w.hr>60)?(" · HR "+w.hrMin+"–"+w.hr):((w.hr>60)?" · avg HR "+w.hr:"");
-      extras.push({ ts:w.date*1000, date:fmt(new Date(w.date*1000)), type:t2.id, min, hr:w.hr||0, rpe:0, note:"⌚ Withings"+hrTxt, kcal });
-      wids.push(w.id); wLogged++;
-    });
-    if(wLogged) save("ft30b_extra",extras);
-    save("ft30b_wids",wids);
+    const r2=importPayload(await res.json());
     lngAutoFill();
     withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
-    const part=(d.partial&&d.partial.length)?" · partial sync ("+d.partial.length+" source"+(d.partial.length>1?"s":"")+" failed)":"";
-    if(!quiet) toast("Withings synced ✓"+(wLogged?" · "+wLogged+" workouts logged":"")+part);
+    const part=(r2.partial.length)?" · partial sync ("+r2.partial.length+" source"+(r2.partial.length>1?"s":"")+" failed)":"";
+    if(!quiet) toast("Withings synced ✓"+(r2.wLogged?" · "+r2.wLogged+" workouts logged":"")+part);
     renderAll();
     if(!document.getElementById("viewSet").classList.contains("hidden")) renderWithingsCard();
   }catch(e){ if(!quiet) toast("Sync failed: "+(e.message||"check the URL and token")); }
