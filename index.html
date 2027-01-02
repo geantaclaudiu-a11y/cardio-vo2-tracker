@@ -291,6 +291,7 @@
 </header>
 <nav>
   <button id="navHome" class="on" onclick="showTab('home')"><span class="ic">🏠</span>Today</button>
+  <button id="navWatch" onclick="showTab('watch')"><span class="ic">⌚</span>Watch</button>
   <button id="navCal" onclick="showTab('cal')"><span class="ic">📅</span>Plan</button>
   <button id="navProg" onclick="showTab('prog')"><span class="ic">📊</span>Progress</button>
   <button id="navTrain" onclick="showTab('train')"><span class="ic">💪</span>Train</button>
@@ -337,6 +338,22 @@
       <div id="rhrChart"></div>
       <div id="rhrNote" class="muted" style="margin-top:6px">Log it each morning — 7+ bpm above your usual means take an extra rest day.</div>
     </div>
+  </div>
+
+  <!-- WATCH -->
+  <div id="viewWatch" class="hidden">
+    <h2>Heart rate today</h2>
+    <div class="card"><div id="wHrToday"></div></div>
+    <h2>Heart rate during sleep</h2>
+    <div class="card"><div id="wHrNight"></div></div>
+    <h2>Sleep stages</h2>
+    <div class="card"><div id="wStages"></div></div>
+    <h2>Activity</h2>
+    <div class="card"><div id="wActivity"></div></div>
+    <h2>Heart rate variability</h2>
+    <div class="card"><div id="wHrv"></div></div>
+    <h2>Recent workouts</h2>
+    <div class="card"><div id="wWorkouts"></div></div>
   </div>
 
   <!-- PLAN -->
@@ -885,10 +902,11 @@ async function withingsSyncNow(quiet){
     let n=0;
     (d.rhr||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), bpm:m.bpm}); n++; });
     (d.sleep||[]).forEach(m=>{ const dd=fmt(new Date(m.date)); const cur=rhr.find(r=>r.date===dd);
-      const e2={date:dd, sleep:m.sleep, deep:m.deep||0, light:m.light||0, rem:m.rem||0, wake:m.wake||0, eff:m.eff||0, bed:m.bed||0};
+      const e2={date:dd, sleep:m.sleep, deep:m.deep||0, light:m.light||0, rem:m.rem||0, wake:m.wake||0, eff:m.eff||0, bed:m.bed||0, start:m.start||0, end:m.end||0};
       if(m.hrMin>30 && (!cur || !cur.bpm)) e2.bpm=m.hrMin;
       upsertRhr(e2); n++; });
     (d.hrv||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), rmssd:m.rmssd}); n++; });
+    if(d.intraday&&d.intraday.length){ save("ft30b_intraday",{updated:Date.now(),hours:d.intraday}); n++; }
     (d.weight||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), weight:m.weight}); n++; });
     (d.steps||[]).forEach(m=>{ upsertRhr({date:fmt(new Date(m.date)), steps:m.steps, meters:m.meters||0, kcal:m.kcal||0, totKcal:m.totKcal||0, activeMin:m.activeMin||0}); n++; });
     let wLogged=0;
@@ -1098,13 +1116,14 @@ const LIVE_WEEK = [
 
 // ---------- navigation ----------
 function showTab(t){
-  ["home","cal","prog","train","lng","set"].forEach(v=>document.getElementById("view"+v[0].toUpperCase()+v.slice(1)).classList.toggle("hidden", v!==t));
-  ["home","cal","prog","train","lng","set"].forEach(v=>document.getElementById("nav"+v[0].toUpperCase()+v.slice(1)).classList.toggle("on", v===t));
+  ["home","watch","cal","prog","train","lng","set"].forEach(v=>document.getElementById("view"+v[0].toUpperCase()+v.slice(1)).classList.toggle("hidden", v!==t));
+  ["home","watch","cal","prog","train","lng","set"].forEach(v=>document.getElementById("nav"+v[0].toUpperCase()+v.slice(1)).classList.toggle("on", v===t));
   if(t==="prog") renderProg();
   if(t==="cal") renderCal();
   if(t==="home") renderHome();
   if(t==="train") renderTrain();
   if(t==="lng") renderLng();
+  if(t==="watch") renderWatch();
   if(t==="set") renderWithingsCard();
   window.scrollTo(0,0);
 }
@@ -1171,6 +1190,102 @@ function ringsCard(){
     ${ring(steps/stepGoal,"STEPS",steps>=1000?(steps/1000).toFixed(1)+"k":steps,"/ 8k")}
     ${ring(sleep/sleepGoal,"SLEEP",Math.floor(sleep/60)+"h "+(sleep%60)+"m","/ 7h")}
   </div>`;
+}
+function intradayHours(){ const d=load("ft30b_intraday",null); return (d&&d.hours)||[]; }
+function hrCurveCard(elId, hours, label, annotateMin){
+  const el=document.getElementById(elId); if(!el) return;
+  if(!hours||hours.length<2){ el.innerHTML='<p class="muted">No heart rate data yet — sync your Withings watch.</p>'; return; }
+  const W=320,H=96,p=10;
+  const vals=[]; hours.forEach(o=>{ vals.push(o.avg,o.min,o.max); });
+  let mn=Math.min(...vals)-4, mx=Math.max(...vals)+4;
+  mn=Math.max(35,mn); mx=Math.min(200,mx);
+  const x=i=>p+i*(W-p*2)/(hours.length-1);
+  const y=v=>H-14-(v-mn)/(mx-mn)*(H-28);
+  const line=k=>hours.map((o,i)=>x(i)+","+y(o[k])).join(" ");
+  const band=hours.map((o,i)=>x(i)+","+y(o.max)).join(" ")+" "+hours.slice().reverse().map((o,i)=>x(hours.length-1-i)+","+y(o.min)).reverse().join(" ");
+  const last=hours[hours.length-1];
+  el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
+      <b style="font-size:1.3rem;color:var(--acc)">${last.avg}<span style="font-size:.7rem;color:var(--mut)"> bpm now-ish</span></b>
+      <span class="muted" style="font-size:.7rem">${Math.min(...hours.map(o=>o.min))}–${Math.max(...hours.map(o=>o.max))} range</span>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%">
+      <polygon points="${band}" fill="url(#g2)" opacity=".14"/>
+      <polyline points="${line("avg")}" fill="none" stroke="url(#g2)" stroke-width="2.5" style="filter:drop-shadow(0 0 4px rgba(52,211,153,.4))"/>
+      ${annotateMin?`<text x="${p+4}" y="${y(annotateMin)+10}" fill="var(--acc)" style="font-size:8px;font-weight:800">resting ${annotateMin}</text>`:""}
+    </svg>
+    <p class="muted" style="margin:4px 0 0">${label}</p>`;
+}
+function renderWatch(){
+  const dayStart=new Date(); dayStart.setHours(0,0,0,0);
+  const daySec=Math.floor(dayStart.getTime()/1000);
+  // HR today
+  const todayHours=intradayHours().filter(o=>o.h>=daySec);
+  hrCurveCard("wHrToday", todayHours, "Hourly average with min–max band, from your watch.", 0);
+  // HR during last sleep
+  const sl=rhr.filter(r=>r.sleep!=null&&r.start).pop()||null;
+  if(sl){
+    const night=intradayHours().filter(o=>o.h>=sl.start-3600&&o.h<=sl.end+3600);
+    hrCurveCard("wHrNight", night, "Your heart rate through the night of "+sl.date+".", sl.bpm||null);
+  } else document.getElementById("wHrNight").innerHTML='<p class="muted">No sleep data yet.</p>';
+  // Sleep stages (last 7 nights)
+  (function(){
+    const el=document.getElementById("wStages");
+    const nights=rhr.filter(r=>r.sleep!=null).slice(-7);
+    if(!nights.length){ el.innerHTML='<p class="muted">No sleep data yet.</p>'; return; }
+    const hh=v=>Math.floor(v/60)+"h"+(v%60?" "+(v%60)+"m":"");
+    const rows=nights.slice().reverse().map(r=>{
+      const tot=Math.max(1,(r.deep||0)+(r.light||0)+(r.rem||0)+(r.wake||0));
+      const seg=(v,c)=>v>0?`<div style="background:${c};width:${(v/tot*100).toFixed(1)}%;border-radius:4px"></div>`:"";
+      return `<div class="statline" style="margin-top:8px"><span style="min-width:52px">${r.date}</span>
+        <div style="flex:1;display:flex;gap:2px;height:10px">${seg(r.deep||0,"#2456c4")}${seg(r.light||0,"#7fa4f0")}${seg(r.rem||0,"#9d7bf2")}${seg(r.wake||0,"#5c6a7e")}</div>
+        <b style="min-width:44px;text-align:right">${hh(r.sleep)}</b></div>`;
+    }).join("");
+    el.innerHTML=rows+`<p class="muted" style="margin:8px 0 0"><span style="color:#2456c4">■</span> deep <span style="color:#7fa4f0">■</span> light <span style="color:#9d7bf2">■</span> REM <span style="color:#5c6a7e">■</span> awake · ${nights[nights.length-1].eff?Math.round(nights[nights.length-1].eff)+"% efficiency last night":""}</p>`;
+  })();
+  // Activity (7-day steps + today tiles)
+  (function(){
+    const el=document.getElementById("wActivity");
+    const days=rhr.filter(r=>r.steps!=null).slice(-7);
+    if(!days.length){ el.innerHTML='<p class="muted">No activity data yet.</p>'; return; }
+    const t=rhrToday()||{};
+    const maxS=Math.max(...days.map(r=>r.steps),8000);
+    const bars=days.map(r=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px">
+      <div style="width:70%;max-width:26px;height:${Math.max(4,(r.steps/maxS)*70)}px;border-radius:6px;background:var(--grad);opacity:${r.steps>=8000?1:.5}"></div>
+      <div class="muted" style="font-size:.58rem">${r.date.split(" ")[1]}</div></div>`).join("");
+    el.innerHTML=`<div style="display:flex;gap:10px;margin-bottom:10px">
+        <div class="tile" style="flex:1"><div class="v">${((t.meters||0)/1000).toFixed(1)}</div><div class="l">KM TODAY</div></div>
+        <div class="tile" style="flex:1"><div class="v">${t.kcal||0}</div><div class="l">ACTIVE KCAL</div></div>
+        <div class="tile" style="flex:1"><div class="v">${t.activeMin||0}</div><div class="l">ACTIVE MIN</div></div>
+      </div>
+      <div style="display:flex;gap:4px;height:92px;align-items:flex-end">${bars}</div>
+      <p class="muted" style="margin:6px 0 0">Steps, last ${days.length} days (full bar = 8k goal).</p>`;
+  })();
+  // HRV (7 nights)
+  (function(){
+    const el=document.getElementById("wHrv");
+    const nights=rhr.filter(r=>r.rmssd!=null).slice(-7);
+    if(!nights.length){ el.innerHTML='<p class="muted">No HRV data yet.</p>'; return; }
+    const maxV=Math.max(...nights.map(r=>r.rmssd))*1.15;
+    const bars=nights.map(r=>`<div style="flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:3px">
+      <div class="muted" style="font-size:.58rem">${r.rmssd}</div>
+      <div style="width:70%;max-width:26px;height:${(r.rmssd/maxV)*64}px;border-radius:6px;background:var(--gradb)"></div>
+      <div class="muted" style="font-size:.58rem">${r.date.split(" ")[1]}</div></div>`).join("");
+    const last=nights[nights.length-1];
+    el.innerHTML=`<div class="statline" style="margin-bottom:8px"><span>Last night</span><b>${last.rmssd} ms</b></div>
+      <div style="display:flex;gap:4px;height:92px;align-items:flex-end">${bars}</div>
+      <p class="muted" style="margin:6px 0 0">HRV (rmssd) per night — higher is generally better recovery.</p>`;
+  })();
+  // Workouts
+  (function(){
+    const el=document.getElementById("wWorkouts");
+    const ws=extras.slice().sort((a,b)=>(b.ts||0)-(a.ts||0)).slice(0,5);
+    if(!ws.length){ el.innerHTML='<p class="muted">No workouts yet.</p>'; return; }
+    el.innerHTML=ws.map(e=>{
+      const t2=EXTRA_TYPES.find(x=>x.id===e.type)||{icon:"⌚",name:e.type};
+      return `<div class="statline" style="margin-top:8px"><span>${t2.icon} ${t2.name}</span>
+        <b>${e.min} min · ${e.kcal||"–"} kcal${e.hr?` · HR up to ${e.hr}`:""}</b></div>`;
+    }).join("");
+  })();
 }
 function nightCard(){
   const t=rhrToday(); if(!t||t.sleep==null) return "";
