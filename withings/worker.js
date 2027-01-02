@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v11)
+ * Withings sync service for Cardio & VO2 (v12)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -91,9 +91,9 @@ async function buildPayload(env) {
   const tasks = [
     ["meas", () => fetchMeasures(tokens, startSec)],
     ["sleep", () => fetchSleep(tokens, startSec)],
-    ["steps", () => fetchSteps(tokens, 7)],
-    ["workouts", () => fetchWorkouts(tokens, 30)],
-    ["hrv", () => fetchHrv(tokens, 7)],
+    ["steps", () => fetchSteps(tokens, Math.floor(Date.now() / 1000) - 7 * 86400)],
+    ["workouts", () => fetchWorkouts(tokens, Math.floor(Date.now() / 1000) - 30 * 86400)],
+    ["hrv", () => fetchHrv(tokens, Math.floor(Date.now() / 1000) - 7 * 86400)],
     ["intraday", () => fetchIntraday(tokens, 2)],
   ];
   const results = await Promise.allSettled(tasks.map(([, fn]) => fn()));
@@ -127,13 +127,13 @@ async function cachedPayload(env) {
 }
 
 // Body measurements: type 1 = weight (kg), type 11 = heart pulse (bpm)
-async function fetchMeasures(tokens, startSec) {
+async function fetchMeasures(tokens, startSec, endSec) {
   const d = await apiPost("/measure", new URLSearchParams({
     action: "getmeas",
     access_token: tokens.access_token,
     meastype: "1,11",
     startdate: String(startSec),
-    enddate: String(Math.floor(Date.now() / 1000)),
+    enddate: String(endSec || Math.floor(Date.now() / 1000)),
   }), "Measure API");
   const weight = {}, rhr = {};
   ((d.body && d.body.measuregrps) || []).forEach((g) => {
@@ -152,13 +152,13 @@ async function fetchMeasures(tokens, startSec) {
 }
 
 // Sleep: v2/sleep getsummary, asleepduration = total sleep time in seconds
-async function fetchSleep(tokens, startSec) {
+async function fetchSleep(tokens, startSec, endSec) {
   const d = await apiPost("/v2/sleep", new URLSearchParams({
     action: "getsummary",
     access_token: tokens.access_token,
     data_fields: "asleepduration,sleepingduration,hr_min,deepsleepduration,lightsleepduration,remsleepduration,wakeupduration,sleep_efficiency,total_timeinbed",
     startdateymd: ymd(new Date((startSec - 86400) * 1000)),
-    enddateymd: ymd(new Date()),
+    enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
   }), "Sleep API");
   const sleep = {};
   ((d.body && d.body.series) || []).forEach((s) => {
@@ -187,12 +187,12 @@ async function fetchSleep(tokens, startSec) {
 }
 
 // Daily steps: v2/measure getactivity
-async function fetchSteps(tokens, days) {
+async function fetchSteps(tokens, startSec, endSec) {
   const d = await apiPost("/v2/measure", new URLSearchParams({
     action: "getactivity",
     access_token: tokens.access_token,
-    startdateymd: ymd(new Date(Date.now() - days * 86400000)),
-    enddateymd: ymd(new Date()),
+    startdateymd: ymd(new Date(startSec * 1000)),
+    enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
     data_fields: "steps,distance,calories,totalcalories,active_minutes",
   }), "Activity API");
   const steps = {};
@@ -209,13 +209,13 @@ async function fetchSteps(tokens, days) {
 }
 
 // Nightly HRV: /v2/sleep get, rmssd samples averaged per day
-async function fetchHrv(tokens, days) {
+async function fetchHrv(tokens, startSec, endSec) {
   const d = await apiPost("/v2/sleep", new URLSearchParams({
     action: "get",
     access_token: tokens.access_token,
     data_fields: "rmssd",
-    startdate: String(Math.floor(Date.now() / 1000) - days * 86400),
-    enddate: String(Math.floor(Date.now() / 1000)),
+    startdate: String(startSec),
+    enddate: String(endSec || Math.floor(Date.now() / 1000)),
   }), "HRV API");
   const hrv = {};
   ((d.body && d.body.series) || []).forEach((s) => {
@@ -264,15 +264,15 @@ async function fetchIntraday(tokens, days) {
 }
 
 // Workouts: v2/measure getworkouts (paginated)
-async function fetchWorkouts(tokens, days) {
+async function fetchWorkouts(tokens, startSec, endSec) {
   const out = [];
   let offset = 0, more = true, guard = 0;
   while (more && guard++ < 20) {
     const d = await apiPost("/v2/measure", new URLSearchParams({
       action: "getworkouts",
       access_token: tokens.access_token,
-      startdateymd: ymd(new Date(Date.now() - days * 86400000)),
-      enddateymd: ymd(new Date()),
+      startdateymd: ymd(new Date(startSec * 1000)),
+      enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
       data_fields: "duration,calories,hr_average,hr_min,steps,distance",
       offset: String(offset),
     }), "Workouts API");
@@ -369,7 +369,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v11 debug ==="];
+      const lines = ["=== withings-sync v12 debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -395,6 +395,57 @@ export default {
       return txt(lines.join("\n"));
     }
 
+    if (url.pathname === "/backfill") {
+      if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
+        return jerr("Invalid or missing token", 401);
+      }
+      try {
+        if (!env.WITHINGS_KV) return jerr("KV binding missing", 500);
+        const tokens = await getTokens(env);
+        const to = parseInt(url.searchParams.get("to") || "0") || Math.floor(Date.now() / 1000);
+        const years = Math.min(3, Math.max(1, parseInt(url.searchParams.get("years") || "2")));
+        const from = to - years * 365 * 86400;
+        const partial = [];
+        const measR = {}, measW = {}, slp = {}, stp = {}, wMap = {}, hrvMap = {};
+        const workouts = [];
+        const CHUNK = 180 * 86400;
+        for (let cs = from; cs < to; cs += CHUNK) {
+          const ce = Math.min(cs + CHUNK, to);
+          try {
+            const r = await fetchMeasures(tokens, cs, ce);
+            Object.assign(measR, r.rhr); Object.assign(measW, r.weight);
+          } catch (e) { partial.push("measures " + ymd(new Date(cs * 1000))); }
+          try {
+            const r = await fetchSleep(tokens, cs, ce);
+            Object.entries(r).forEach(([d2, v]) => { if (!slp[d2] || v.min > slp[d2].min) slp[d2] = v; });
+          } catch (e) { partial.push("sleep " + ymd(new Date(cs * 1000))); }
+          try {
+            const r = await fetchSteps(tokens, cs, ce);
+            Object.entries(r).forEach(([d2, v]) => { if (!stp[d2] || (v.steps || 0) > (stp[d2].steps || 0)) stp[d2] = v; });
+          } catch (e) { partial.push("steps " + ymd(new Date(cs * 1000))); }
+          try {
+            const r = await fetchWorkouts(tokens, cs, ce);
+            r.forEach((w2) => { if (!wMap[w2.id]) { wMap[w2.id] = 1; workouts.push(w2); } });
+          } catch (e) { partial.push("workouts " + ymd(new Date(cs * 1000))); }
+          try {
+            const r = await fetchHrv(tokens, cs, ce);
+            r.forEach((h2) => { hrvMap[h2.date] = h2.rmssd; });
+          } catch (e) { partial.push("hrv " + ymd(new Date(cs * 1000))); }
+        }
+        return jok({
+          rhr: Object.entries(measR).map(([date, v]) => ({ date: date, bpm: v.v })),
+          weight: Object.entries(measW).map(([date, v]) => ({ date: date, weight: v.v })),
+          sleep: Object.entries(slp).map(([date, v]) => ({ date: date, sleep: v.min, hrMin: v.hrMin || 0, deep: v.deep || 0, light: v.light || 0, rem: v.rem || 0, wake: v.wake || 0, eff: v.eff || 0, bed: v.bed || 0, start: v.start || 0, end: v.end || 0 })),
+          steps: Object.entries(stp).map(([date, s]) => ({ date: date, steps: s.steps || 0, meters: s.meters || 0, kcal: s.kcal || 0, totKcal: s.totKcal || 0, activeMin: s.activeMin || 0 })),
+          workouts: workouts,
+          hrv: Object.entries(hrvMap).map(([date, rmssd]) => ({ date: date, rmssd: rmssd })),
+          partial: partial,
+        });
+      } catch (e) {
+        return jerr(e.message || "Backfill failed", 500);
+      }
+    }
+
     if (url.pathname === "/api/measurements") {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
@@ -411,6 +462,6 @@ export default {
       }
     }
 
-    return new Response("Withings sync service v11. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service v12. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
