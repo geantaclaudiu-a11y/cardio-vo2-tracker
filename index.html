@@ -283,7 +283,7 @@
   [data-theme=light] .heat div.h3 { background:#34d399; } [data-theme=light] .heat div.h4 { background:#0d9488; }
 </style>
 
-<style id="v19-design-system">
+<style id="v20-design-system">
   :root {
     --bg:#070b12; --card:#111a26; --card2:#0c141f; --line:rgba(148,163,184,.15);
     --txt:#f1f5f9; --mut:#93a4b8; --acc:#5eead4; --acc2:#a7f3d0;
@@ -445,7 +445,7 @@
   [data-theme=dark] .title, [data-theme=dark] .cname, [data-theme=dark] .phase-big { color:var(--txt) !important; }
   [data-theme=dark] .phase { color:var(--txt) !important; }
 </style>
-<style id="v19-contrast-fixes">
+<style id="v20-contrast-fixes">
   :root { color-scheme:dark; }
   [data-theme=light] { color-scheme:light; }
   [data-theme=dark] .cell .n,
@@ -657,7 +657,7 @@
   <div id="viewSet" class="hidden">
     <h2>Withings account (auto-sync)</h2>
     <div class="card">
-      <p class="muted" style="margin-bottom:12px">Connect your Withings account once and the app pulls your resting HR, sleep and weight automatically — on open and with the Sync now button. One-time setup: deploy the free sync service (instructions in <b>withings/README.md</b> in this repo), then paste its URL and token here.</p>
+      <p class="muted" style="margin-bottom:12px">Connect your Withings account once and the app pulls your recent metrics on open and with Sync now. Full history is a separate manual import: it runs sequentially, can be stopped, and pauses when Withings asks for a rate-limit wait. One-time setup: deploy the free sync service (instructions in <b>withings/README.md</b> in this repo), then paste its URL and token here.</p>
       <label>Sync service URL</label>
       <input type="text" id="wUrl" placeholder="https://your-worker.workers.dev" autocapitalize="off" autocorrect="off">
       <div style="height:8px"></div>
@@ -666,8 +666,8 @@
       <div class="importbox" style="margin-top:12px">
         <button class="primary small" onclick="withingsSaveCfg()">Save</button>
         <button class="ghost small" onclick="withingsConnect()">Connect account</button>
-        <button class="ghost small" onclick="withingsSyncNow()">Sync now</button>
-        <button class="ghost small" onclick="withingsBackfill()">Load full history</button>
+        <button class="ghost small" onclick="withingsSyncNow()" data-sync-action>Sync now</button>
+        <button class="ghost small" onclick="withingsBackfill()" data-history-action>Load full history</button>
         <button class="ghost small" style="color:var(--warn)" onclick="withingsForget()">Forget</button>
       </div>
       <div class="muted" id="wStatus" style="margin-top:10px"></div>
@@ -746,7 +746,10 @@ let extras = load("ft30b_extra", []).map(e => (e.ts>1e13 && String(e.note||"").i
 let chal = load("ft30b_chal", {});
 let withingsCfg = load("ft30b_withings", null);
 let withingsData = load("ft30b_withings_data", {});
-withingsData = Object.assign({workouts:[],measures:[],devices:[],sleep:[],steps:[],hrv:[],samples:[],sleepSamples:[],intradayMetrics:{},sleepMetrics:{},lastPartial:[],lastError:""}, withingsData||{});
+withingsData = Object.assign({workouts:[],measures:[],devices:[],sleep:[],steps:[],hrv:[],samples:[],sleepSamples:[],intradayMetrics:{},sleepMetrics:{},lastPartial:[],lastPartialDetails:[],lastError:"",lastStopReason:"",lastRetryAfter:0,lastWaitSeconds:0}, withingsData||{});
+// Clean error walls saved by older app versions before the first render.
+const migratedPartial=normalizedPartial(withingsData.lastPartialDetails&&withingsData.lastPartialDetails.length?withingsData.lastPartialDetails:withingsData.lastPartial,withingsData);
+withingsData.lastPartialDetails=migratedPartial;withingsData.lastPartial=migratedPartial.slice(0,3);
 // Migrate the original "Jan 1" keys to local ISO keys, and repair the old seconds-as-minutes values.
 rhr = rhr.map(r=>{ const e={...r,date:dateKey(r.date)}; if(e.activeSec&&Math.abs((e.activeMin||0)-e.activeSec/60)>2)e.activeMin=Math.round(e.activeSec/60); else if(!e.activeSec&&e.activeMin>240)e.activeMin=Math.round(e.activeMin/60); return e; }).filter(r=>r.date).sort((a,b)=>a.date.localeCompare(b.date));
 extras = extras.map(e=>({...e,date:dateKey(e.date||e.ts)})).filter(e=>e.date);
@@ -875,7 +878,7 @@ function applyTheme(t){
   save("ft30b_theme", t);
 }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark"); }
-document.addEventListener("DOMContentLoaded",()=>{const v=document.getElementById("verStamp");if(v)v.textContent="Cardio & VO2 app v19 · sync service v15";});
+document.addEventListener("DOMContentLoaded",()=>{const v=document.getElementById("verStamp");if(v)v.textContent="Cardio & VO2 app v20 · sync service v16";});
 (function(){
   const pref=window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";
   applyTheme(load("ft30b_theme", pref));
@@ -1133,17 +1136,41 @@ function mergeDailyRows(oldRows,newRows,limit){
     const cur=map.get(r.date)||{date:r.date}, patch={};
     Object.entries(r).forEach(([k,v])=>{
       if(v===undefined||v===null||v==="")return;
-      // A sparse/zero field in a later response must not erase a real reading.
-      if((v===0||v==="")&&Object.prototype.hasOwnProperty.call(cur,k)&&Number(cur[k]))return;
+      // Only absent values are skipped. A returned zero is a real reading.
       patch[k]=v;
     });
     map.set(r.date,{...cur,...patch,date:r.date});
   });
   return [...map.values()].slice(-(limit||5000));
 }
+function normalizedPartial(list,d){
+  const out=[],stop=String((d&&d.stopReason)||"");let rateWait=Number((d&&d.waitSeconds)||0),sawRate=false,sawBudget=false;
+  (list||[]).forEach(raw=>{
+    let msg=String(raw==null?"":raw).replace(/\s+/g," ").trim();if(!msg)return;
+    if(/rate limit|too many requests|error 601/i.test(msg)){
+      sawRate=true;
+      const matched=msg.match(/about\s+(\d+)s/i)||msg.match(/wait_seconds["']?\s*:\s*(\d+)/i)||msg.match(/wait(?:ing)?\s*(\d+)s/i);
+      rateWait=Math.max(rateWait,Number(matched&&matched[1])||0);return;
+    }
+    if(/request budget reached|too many subrequests/i.test(msg)){sawBudget=true;return;}
+    if(stop&&/remaining (calls|sources)|calls were skipped|sources were skipped/i.test(msg))return;
+    msg=msg.slice(0,240);if(!out.includes(msg))out.push(msg);
+  });
+  const prefixes=[];
+  if(sawRate||stop==="rate_limit")prefixes.push("Withings rate limit reached"+(rateWait?"; wait about "+rateWait+" seconds before retrying":"")+". Imported data was kept.");
+  if(sawBudget||stop==="budget")prefixes.push("Sync request limit reached; remaining sources were skipped. Imported data was kept.");
+  return prefixes.concat(out).slice(0,12);
+}
+function partialHtml(){
+  const summary=Array.isArray(withingsData.lastPartial)?withingsData.lastPartial:[];
+  const details=Array.isArray(withingsData.lastPartialDetails)?withingsData.lastPartialDetails:summary;
+  if(!summary.length&&!details.length)return"";
+  const extra=details.filter(x=>!summary.includes(x));
+  return esc(summary.join(" · "))+(extra.length?`<details style="margin-top:7px"><summary style="cursor:pointer">More source details (${extra.length})</summary><p style="white-space:pre-wrap">${esc(extra.join("\n"))}</p></details>`:"");
+}
 function importPayload(d){
   d=d||{}; let n=0; const byDate=new Map(rhr.map(r=>[r.date,{...r}]));
-  const put=(day,patch)=>{ day=dateKey(day); if(!day)return; const cur=byDate.get(day)||{date:day}; const clean={}; Object.entries(patch).forEach(([k,v])=>{ if(v===undefined||v===null||v==="")return; if(Object.prototype.hasOwnProperty.call(cur,k)&&(v===0||v===""))return; clean[k]=v; }); byDate.set(day,{...cur,...clean,date:day}); n++; };
+  const put=(day,patch)=>{ day=dateKey(day); if(!day)return; const cur=byDate.get(day)||{date:day}; const clean={}; Object.entries(patch).forEach(([k,v])=>{ if(v===undefined||v===null||v==="")return; clean[k]=v; }); byDate.set(day,{...cur,...clean,date:day}); n++; };
   (d.rhr||[]).forEach(m=>put(m.date,{bpm:numericOrNull(m.bpm)}));
   (d.weight||[]).forEach(m=>put(m.date,{weight:numericOrNull(m.weight)}));
   (d.sleep||[]).forEach(m=>{
@@ -1152,7 +1179,7 @@ function importPayload(d){
   });
   (d.hrv||[]).forEach(m=>put(m.date,{rmssd:numericOrNull(m.rmssd)}));
   (d.steps||[]).forEach(m=>{
-    const sec=numericOrNull(m.activeSec), activeMin=sec?Math.round(sec/60):numericOrNull(m.activeMin);
+    const sec=numericOrNull(m.activeSec), activeMin=sec!==null?Math.round(sec/60):numericOrNull(m.activeMin);
     put(m.date,{steps:numericOrNull(m.steps),meters:numericOrNull(m.meters),kcal:numericOrNull(m.kcal),totKcal:numericOrNull(m.totKcal),activeSec:sec,activeMin,softMin:numericOrNull(m.softMin),moderateMin:numericOrNull(m.moderateMin),intenseMin:numericOrNull(m.intenseMin),elevation:numericOrNull(m.elevation),activityHrAvg:numericOrNull(m.activityHrAvg??m.hrAvg),activityHrMin:numericOrNull(m.activityHrMin??m.hrMin),activityHrMax:numericOrNull(m.activityHrMax??m.hrMax),hrZones:m.hrZones||null});
   });
   rhr=[...byDate.values()].sort((a,b)=>a.date.localeCompare(b.date)); save("ft30b_rhr",rhr);
@@ -1179,7 +1206,10 @@ function importPayload(d){
   const sleepMetrics=mergeMetricMaps(mergeMetricMaps(oldIntra.sleepMetrics||{},withingsData.sleepMetrics||{}),d.sleepMetrics||{});
   withingsData.samples=samples; withingsData.sleepSamples=sleepSamples; withingsData.intradayMetrics=metrics; withingsData.sleepMetrics=sleepMetrics;
   save("ft30b_intraday",{updated:Date.now(),hours,samples:samples.filter(s=>s.source!=="sleep"),sleepHours,sleepSamples,metrics,sleepMetrics});
-  withingsData.lastPartial=d.partial||[]; withingsData.lastGenerated=d.generatedAt||0; withingsData.lastImport=Date.now();
+  const partialDetails=normalizedPartial(d.partial,d);
+  withingsData.lastPartial=partialDetails.slice(0,3); withingsData.lastPartialDetails=partialDetails;
+  withingsData.lastStopReason=String(d.stopReason||""); withingsData.lastRetryAfter=Number(d.retryAfter)||0; withingsData.lastWaitSeconds=Number(d.waitSeconds)||0;
+  withingsData.lastGenerated=d.generatedAt||0; withingsData.lastImport=Date.now();
   save("ft30b_withings_data",withingsData);
 
   let wLogged=0; let wids=load("ft30b_wids",[]).map(String);
@@ -1195,58 +1225,75 @@ function importPayload(d){
   });
   if(wLogged){ extras=extras.filter(e=>e.date); save("ft30b_extra",extras); }
   save("ft30b_wids",wids);
-  return {n:n,wLogged:wLogged,partial:d.partial||[]};
+  return {n:n,wLogged:wLogged,partial:partialDetails.slice(0,3),partialDetails,stopReason:String(d.stopReason||""),retryAfter:Number(d.retryAfter)||0,waitSeconds:Number(d.waitSeconds)||0,requestCount:Number(d.requestCount)||0};
 }
 
-let historyRunning=false;
+let historyRunning=false, historyCancel=false, syncRunning=false;
+function updateSyncButtons(){
+  document.querySelectorAll("[data-sync-action]").forEach(b=>{b.disabled=syncRunning||historyRunning;b.textContent=syncRunning?"↻ Syncing…":"↻ Sync now";});
+  document.querySelectorAll("[data-history-action]").forEach(b=>{b.disabled=syncRunning&&!historyRunning;b.textContent=historyRunning?"■ Stop history":"↓ Full history";});
+}
+function retryCooldown(){return Math.max(0,Math.ceil((Number(withingsData.lastRetryAfter)||0)-Date.now()/1000));}
 async function withingsBackfill(quiet){
-  if(historyRunning)return;
-  if(!withingsCfg||!withingsCfg.url||!withingsCfg.token){ if(!quiet)toast("Save your sync service URL and token first"); return; }
-  historyRunning=true; if(!quiet)toast("Loading full history from Withings…");
-  let to=Date.now(); const floor=new Date(2010,0,1).getTime(); let total=0,empty=0; const years=3;
+  if(historyRunning){historyCancel=true;toast("Stopping history after the current request…");updateSyncButtons();return;}
+  if(syncRunning){if(!quiet)toast("Wait for the current sync to finish");return;}
+  if(!withingsCfg||!withingsCfg.url||!withingsCfg.token){if(!quiet)toast("Save your sync service URL and token first");return;}
+  const retryIn=retryCooldown();if(retryIn>0){if(!quiet)toast("Withings rate limit active. Wait about "+retryIn+" seconds before retrying.");return;}
+  historyRunning=true;historyCancel=false;updateSyncButtons();if(!quiet)toast("Loading full history from Withings…");
+  let to=Date.now();const floor=new Date(2010,0,1).getTime();let total=0,empty=0,finished=false,stopped=false,cancelled=false;const years=3;
   try{
     while(to>floor){
+      if(historyCancel){cancelled=true;break;}
       const u=withingsCfg.url+"/backfill?token="+encodeURIComponent(withingsCfg.token)+"&to="+Math.floor(to/1000)+"&years="+years;
-      const res=await fetch(u); if(!res.ok){let msg="HTTP "+res.status;try{const ej=await res.json();if(ej&&ej.error)msg=ej.error;}catch(e2){}throw new Error(msg);}
-      const d=await res.json(), before=total, r2=importPayload(d); total+=r2.n;
+      const res=await fetch(u);if(!res.ok){let msg="HTTP "+res.status;try{const ej=await res.json();if(ej&&ej.error)msg=ej.error;}catch(e2){}throw new Error(msg);}
+      const d=await res.json(),before=total,r2=importPayload(d);total+=r2.n;
+      withingsData.lastError="";withingsCfg.lastSync=Date.now();save("ft30b_withings",withingsCfg);save("ft30b_withings_data",withingsData);
+      if(historyCancel){cancelled=true;break;}
+      if(r2.stopReason){stopped=true;break;}
       const got=(d.rhr||[]).length+(d.sleep||[]).length+(d.weight||[]).length+(d.steps||[]).length+(d.workouts||[]).length+(d.hrv||[]).length+(d.measures||[]).length;
       if(!quiet)toast("History "+new Date(to).getFullYear()+"… +"+(total-before)+" entries");
-      if(got===0){empty++;if(empty>=2)break;}else empty=0;
-      to-=years*365*DAY_MS; await new Promise(r=>setTimeout(r,250));
+      if(got===0){empty++;if(empty>=2){finished=true;break;}}else empty=0;
+      to-=years*365*DAY_MS;if(to<=floor)finished=true;
+      if(to>floor)await new Promise(r=>setTimeout(r,1200));
     }
-    withingsCfg.historyLoaded=true; withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
-    withingsData.lastError=""; save("ft30b_withings_data",withingsData);
-    lngAutoFill(); renderAll();
-    if(!quiet)toast("Full history loaded ✓ "+total+" entries");
-  }catch(e){if(!quiet)toast("History load failed: "+(e.message||e));}
-  finally{historyRunning=false;}
+    if(finished&&!stopped&&!cancelled){withingsCfg.historyLoaded=true;save("ft30b_withings",withingsCfg);if(!quiet)toast("Full history loaded ✓ "+total+" entries");}
+    else if(stopped&&!quiet)toast("History paused. "+(withingsData.lastPartial[0]||"Some sources need attention."));
+    else if(cancelled&&!quiet)toast("History stopped. Imported data was kept.");
+  }catch(e){const msg=String(e.message||e);withingsData.lastError=msg;save("ft30b_withings_data",withingsData);if(!quiet)toast("History load failed: "+msg);}
+  finally{historyRunning=false;updateSyncButtons();if(withingsCfg)save("ft30b_withings",withingsCfg);save("ft30b_withings_data",withingsData);lngAutoFill();renderAll();}
 }
 async function withingsSyncNow(quiet){
+  if(syncRunning){if(!quiet)toast("Sync is already running");return;}
+  if(historyRunning){if(!quiet)toast("Stop the history import before starting a sync");return;}
   if(!withingsCfg||!withingsCfg.url){if(!quiet)toast("Add your sync service URL in Settings first");return;}
   const uEl=document.getElementById("wUrl"),tEl=document.getElementById("wToken");
   if(uEl&&tEl&&withingsCfg){const fu=(uEl.value||"").trim().replace(/\/+$/,""),ft=(tEl.value||"").trim();if(fu&&(fu!==withingsCfg.url||ft!==withingsCfg.token))withingsSaveCfg();}
-  if(!quiet)toast("Syncing with Withings…");
+  const retryIn=retryCooldown();if(retryIn>0){if(!quiet)toast("Withings rate limit active. Wait about "+retryIn+" seconds before retrying.");return;}
+  syncRunning=true;updateSyncButtons();if(!quiet)toast("Syncing with Withings…");
   try{
     const u=withingsCfg.url+"/api/measurements?days=90&refresh=1"+(withingsCfg.token?"&token="+encodeURIComponent(withingsCfg.token):"");
-    const res=await fetch(u); if(!res.ok){let msg="HTTP "+res.status;try{const ej=await res.json();if(ej&&ej.error)msg=ej.error;}catch(e2){}throw new Error(msg);}
-    const r2=importPayload(await res.json()); lngAutoFill(); withingsCfg.lastSync=Date.now(); save("ft30b_withings",withingsCfg);
-    withingsData.lastError=""; save("ft30b_withings_data",withingsData);
-    const part=r2.partial.length?" · partial sync ("+r2.partial.length+" source"+(r2.partial.length>1?"s":"")+" failed)":"";
-    if(!quiet)toast("Withings synced ✓"+(r2.wLogged?" · "+r2.wLogged+" workouts logged":"")+part);
-    renderAll(); if(!document.getElementById("viewSet").classList.contains("hidden"))renderWithingsCard();
-    if(!withingsCfg.historyLoaded&&!historyRunning)setTimeout(()=>withingsBackfill(true),350);
-  }catch(e){const msg=String(e.message||"check the URL and token");withingsData.lastError=msg;save("ft30b_withings_data",withingsData);renderAll();if(!quiet)toast("Sync failed: "+msg);}
+    const res=await fetch(u);if(!res.ok){let msg="HTTP "+res.status;try{const ej=await res.json();if(ej&&ej.error)msg=ej.error;}catch(e2){}throw new Error(msg);}
+    const r2=importPayload(await res.json());lngAutoFill();withingsCfg.lastSync=Date.now();save("ft30b_withings",withingsCfg);
+    withingsData.lastError="";save("ft30b_withings_data",withingsData);
+    if(!quiet){
+      if(r2.stopReason)toast("Sync paused. "+(r2.partial[0]||"Some sources need attention."));
+      else{const part=r2.partial.length?" · partial sync ("+r2.partial.length+" source"+(r2.partial.length>1?"s":"")+" need attention)":"";toast("Withings synced ✓"+(r2.wLogged?" · "+r2.wLogged+" workouts logged":"")+part);}
+    }
+    renderAll();
+  }catch(e){const msg=String(e.message||"check the URL and token");withingsData.lastError=msg;withingsData.lastStopReason="";withingsData.lastRetryAfter=0;withingsData.lastWaitSeconds=0;save("ft30b_withings_data",withingsData);renderAll();if(!quiet)toast("Sync failed: "+msg);}
+  finally{syncRunning=false;updateSyncButtons();}
 }
 function renderWithingsCard(){
-  const st=document.getElementById("wStatus"); if(!st)return;
+  const st=document.getElementById("wStatus");if(!st)return;
   if(withingsCfg&&withingsCfg.url){
     const el1=document.getElementById("wUrl");if(el1&&!el1.value)el1.value=withingsCfg.url;
     const el2=document.getElementById("wToken");if(el2&&!el2.value)el2.value=withingsCfg.token||"";
-    const lastSyncMs=withingsCfg.lastSync||withingsData.lastImport||0;
+    const lastSyncMs=Math.max(withingsCfg.lastSync||0,withingsData.lastImport||0);
     const ago=lastSyncMs?Math.round((Date.now()-lastSyncMs)/3600000):null;
     const counts=`${(withingsData.workouts||[]).length} workouts · ${(withingsData.measures||[]).length} body measures · ${(withingsData.samples||[]).length} HR samples`;
-    const err=String(withingsData.lastError||""), partial=withingsData.lastPartial&&withingsData.lastPartial.length;
-    st.innerHTML=`<div class="coverage ${err||partial?"warn":""}"><span class="cov-icon">${err||partial?"⚠":"●"}</span><div><b>${esc(withingsCfg.url)}</b><p>${err?"Last sync failed: "+esc(err):ago===null?"Not synced yet.":ago<1?"Last sync: less than an hour ago.":"Last sync: ~"+ago+"h ago."}<br>${counts}${partial?"<br>"+esc(withingsData.lastPartial.join(" · ")):""}<br>Service auto-syncs at 9:00 and 22:00. Sync now bypasses the cache.</p></div></div>`;
+    const err=String(withingsData.lastError||""),stop=String(withingsData.lastStopReason||""),partial=withingsData.lastPartial&&withingsData.lastPartial.length;
+    const status=err?"Last sync failed: "+esc(err):stop==="rate_limit"?"Last sync paused by the Withings rate limit.":stop==="budget"?"Last sync paused at the safe request budget.":ago===null?"Not synced yet.":ago<1?"Last sync: less than an hour ago.":"Last sync: ~"+ago+"h ago.";
+    st.innerHTML=`<div class="coverage ${err||partial?"warn":""}"><span class="cov-icon">${err||partial?"⚠":"●"}</span><div><b>${esc(withingsCfg.url)}</b><p>${status}<br>${counts}${partial?"<br>"+partialHtml():""}<br>Service auto-syncs at 9:00 and 22:00. Sync now bypasses the cache. Full history is manual, sequential and stoppable; recent raw series are refreshed by Sync now.</p></div></div>`;
   }else st.textContent="Not connected. Deploy the free sync service (see withings/README.md in the repo), paste its URL and token, then Connect account.";
 }
 
@@ -1472,7 +1519,7 @@ function renderHomeHero(){
   const t=rhrToday()||{}, rd=readiness(), steps=Number(t.steps)||0;
   const latestSleep=rhr.slice().reverse().find(r=>r.sleep!=null&&Number(r.sleep)>0), sleep=Number(latestSleep&&latestSleep.sleep)||0;
   const sourceLabel=withingsCfg&&withingsCfg.url?(withingsCfg.lastSync?"Withings connected":"Withings configured · not synced"):"Withings not configured";
-  el.innerHTML=`<section class="hero animated-in"><div class="eyebrow"><span class="live-dot"></span>Daily intelligence · v19 · ${esc(sourceLabel)}</div>
+  el.innerHTML=`<section class="hero animated-in"><div class="eyebrow"><span class="live-dot"></span>Daily intelligence · v20 · ${esc(sourceLabel)}</div>
     <h2>Your body, in focus.</h2><div class="hero-sub">Recovery, movement and training signals — organized into one calm view.</div>
     <div class="hero-grid"><div class="hero-stat"><div class="hv">${steps?steps.toLocaleString():"—"}</div><div class="hl">Steps today</div></div><div class="hero-stat"><div class="hv">${sleep?Math.floor(sleep/60)+"h "+(sleep%60)+"m":"—"}</div><div class="hl">Last sleep</div></div><div class="hero-stat"><div class="hv">${rd?rd.score:"—"}</div><div class="hl">Readiness</div></div></div>
     <button class="hero-link" onclick="showTab('watch')">Open watch dashboard <span>→</span></button></section>`;
@@ -1582,7 +1629,7 @@ function renderWatch(){
   const el=document.getElementById("watchDashboard"); if(!el)return;
   const configured=!!(withingsCfg&&withingsCfg.url);
   const hasImport=!!(withingsData.lastImport||withingsData.lastGenerated||(withingsData.samples||[]).length||(withingsData.sleepSamples||[]).length||(withingsData.sleep||[]).length||(withingsData.steps||[]).length||(withingsData.workouts||[]).length||(withingsData.measures||[]).length);
-  const lastSyncMs=(withingsCfg&&withingsCfg.lastSync)||withingsData.lastImport||0;
+  const lastSyncMs=Math.max((withingsCfg&&withingsCfg.lastSync)||0,withingsData.lastImport||0);
   const synced=!!lastSyncMs||hasImport;
   const allHours=intradayHours(), rawSamples=intradaySamples();
   const samples=rawSamples.filter(s=>s.source!=="sleep");
@@ -1604,12 +1651,12 @@ function renderWatch(){
   const hrvRows=latestByDate((withingsData.hrv&&withingsData.hrv.length?withingsData.hrv:rhr.filter(r=>r.rmssd!=null)));
   const measures=withingsData.measures||[],devices=withingsData.devices||[];
   const partial=Array.isArray(withingsData.lastPartial)?withingsData.lastPartial:[];
-  const syncError=String(withingsData.lastError||"");
+  const syncError=String(withingsData.lastError||""),stopReason=String(withingsData.lastStopReason||"");
   const lastSync=synced?new Date(lastSyncMs||Date.now()).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}):"not yet";
   const sourceLabel=devices.length?devices.map(d=>d.model).filter(Boolean).join(" · "):(configured?(synced?"Withings connected":"Withings configured · not synced"):(hasImport?"Withings history imported":"Withings not configured"));
-  const coverageTitle=syncError?"Last sync failed":!configured?"Sync service not configured":!synced?"Waiting for the first sync":partial.length?"Some sources need attention":"Sync completed · source coverage shown below";
+  const coverageTitle=syncError?"Last sync failed":!configured?"Sync service not configured":!synced?"Waiting for the first sync":stopReason==="rate_limit"?"Sync paused · Withings rate limit":stopReason==="budget"?"Sync paused · safe request budget":partial.length?"Some sources need attention":"Sync completed · source coverage shown below";
   const coverageText=syncError?syncError:!configured?"Add the worker URL and token in Settings, then run Sync now. No Withings result has been received in this browser.":!synced?"The service is configured, but this browser has not imported a payload yet. Empty cards are not source readings.":`Last app sync: ${lastSync} · ${hours.length} daytime hourly HR points · ${samples.length} daytime raw samples · ${allSleepHours.length} sleep HR points.`;
-  const emptySource=(icon,title,returnedBody)=>emptyCard(icon,title,syncError?"The last sync or payload parse failed. Check the coverage message above and run Sync now; this card is not a zero reading.":!configured?"Connect the sync service in Settings first; no source request has been made.":!synced?"No completed sync has imported this source yet. Run Sync now before interpreting this card.":partial.length?"The last sync reported a source or parsing issue. Check the coverage message above; this card is not a zero reading.":returnedBody);
+  const emptySource=(icon,title,returnedBody)=>emptyCard(icon,title,syncError?"The last sync or payload parse failed. Check the coverage message above and run Sync now; this card is not a zero reading.":!configured?"Connect the sync service in Settings first; no source request has been made.":!synced?"No completed sync has imported this source yet. Run Sync now before interpreting this card.":stopReason?"The last sync was paused before every source could be checked. See the coverage message above; this card is not a zero reading.":partial.length?"The last sync reported a source or parsing issue. Check the coverage message above; this card is not a zero reading.":returnedBody);
   const sleepHr=key=>{
     if(!lastSleep)return null;
     const specific=numericOrNull(lastSleep["sleepHr"+key]); if(specific!==null&&specific>0)return specific;
@@ -1624,8 +1671,8 @@ function renderWatch(){
     const value=numericOrNull(t[key]); return value===null?"—":format(value);
   };
   const activityHrAvg=activityHr("Avg");
-  let html=`<section class="hero animated-in"><div class="eyebrow"><span class="live-dot"></span>Watch intelligence · v19 · ${esc(sourceLabel)}</div><h2>Every signal.<br>One clear view.</h2><div class="hero-sub">Heart rate, sleep architecture, recovery, activity and body composition — with the source status visible.</div><div class="hero-grid"><div class="hero-stat"><div class="hv">${latestHr??"—"}</div><div class="hl">Latest HR</div></div><div class="hero-stat"><div class="hv">${lastSleep?Math.floor(lastSleep.sleep/60)+"h":"—"}</div><div class="hl">Sleep</div></div><div class="hero-stat"><div class="hv">${workouts.length}</div><div class="hl">Workouts</div></div></div><div class="sync-actions"><button class="hero-link" onclick="withingsSyncNow()">↻ Sync now</button><button class="hero-link" onclick="withingsBackfill()">↓ Full history</button></div></section>`;
-  html+=`<div class="coverage ${syncError||!configured||!synced||partial.length?"warn":""}"><span class="cov-icon">${syncError||!configured||!synced||partial.length?"⚠":"✓"}</span><div><b>${esc(coverageTitle)}</b><p>${esc(coverageText)}${partial.length?"<br>"+esc(partial.join(" · ")):""}${synced&&!partial.length&&!syncError?" Empty cards mean the last payload contained no samples for that source; they are not zero readings.":""}</p></div></div>`;
+  let html=`<section class="hero animated-in"><div class="eyebrow"><span class="live-dot"></span>Watch intelligence · v20 · ${esc(sourceLabel)}</div><h2>Every signal.<br>One clear view.</h2><div class="hero-sub">Heart rate, sleep architecture, recovery, activity and body composition — with the source status visible.</div><div class="hero-grid"><div class="hero-stat"><div class="hv">${latestHr??"—"}</div><div class="hl">Latest HR</div></div><div class="hero-stat"><div class="hv">${lastSleep?Math.floor(lastSleep.sleep/60)+"h":"—"}</div><div class="hl">Sleep</div></div><div class="hero-stat"><div class="hv">${workouts.length}</div><div class="hl">Workouts</div></div></div><div class="sync-actions"><button class="hero-link" onclick="withingsSyncNow()" data-sync-action>↻ Sync now</button><button class="hero-link" onclick="withingsBackfill()" data-history-action>↓ Full history</button></div></section>`;
+  html+=`<div class="coverage ${syncError||!configured||!synced||stopReason||partial.length?"warn":""}"><span class="cov-icon">${syncError||!configured||!synced||stopReason||partial.length?"⚠":"✓"}</span><div><b>${esc(coverageTitle)}</b><p>${esc(coverageText)}${partial.length?"<br>"+partialHtml():""}${synced&&!partial.length&&!syncError&&!stopReason?" Empty cards mean the last payload contained no samples for that source; they are not zero readings.":""}</p></div></div>`;
 
   html+=`<div class="section-head"><h2>Heart rate</h2><span>DAY / NIGHT</span></div><div class="card"><div class="metric-grid three">${metric("Latest average",todayHours.length?todayHours[todayHours.length-1].avg:"—","bpm",todayHours.length?"From the latest hourly bucket":"No daytime series", "accent")}${metric("Day range",todayHours.length?Math.min(...todayHours.map(o=>o.min))+"–"+Math.max(...todayHours.map(o=>o.max)):"—","bpm",todayHours.length+" hourly buckets")}${metric("Raw samples",todaySamples.length||"—","",todaySamples.length?"Stored from this sync":"No raw samples")}</div>${todayHours.length||todaySamples.length?lineChart(todayHours.length?todayHours:derived.filter(o=>dateKey(Number(o.h))===todayKey),"Hourly average · min/max band"):emptySource("♥","No daytime heart-rate series","Withings returned no intraday HR samples for today. Continuous HR depends on the device, wear and granted permissions; workouts and steps can still sync.")}</div>`;
 
@@ -2677,6 +2724,7 @@ function renderAll(){
   if(!document.getElementById("viewProg").classList.contains("hidden")) renderProg();
   if(!document.getElementById("viewTrain").classList.contains("hidden")) renderTrain();
   if(!document.getElementById("viewSet").classList.contains("hidden")) renderWithingsCard();
+  updateSyncButtons();
 }
 
 document.getElementById("extraMin").addEventListener("input", updateExtraKcal);
@@ -2693,8 +2741,8 @@ wireLng();
 reschedule();
 renderAll();
 if (withingsCfg && withingsCfg.url) {
-  if (Date.now()-(withingsCfg.lastSync||0) > 6*3600*1000) withingsSyncNow(true);
-  else if (!withingsCfg.historyLoaded && !historyRunning) setTimeout(()=>withingsBackfill(true), 500);
+  // Recent data may refresh on open. Full history is always an explicit user action.
+  if (Date.now()-Math.max(withingsCfg.lastSync||0,withingsData.lastImport||0) > 6*3600*1000) withingsSyncNow(true);
 }
 </script>
 </body>

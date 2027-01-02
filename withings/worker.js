@@ -1,5 +1,5 @@
 /**
- * Withings sync service for Cardio & VO2 (v15)
+ * Withings sync service for Cardio & VO2 (v16)
  * - All Withings data calls via POST form-encoded (documented style)
  * - /debug?token=... endpoint: plain-text step-by-step diagnostic report
  * Syncs: resting HR, sleep, weight (90d), daily steps (7d), workouts (30d).
@@ -13,8 +13,10 @@ const CORS = {
 const AUTHORIZE_URL = "https://account.withings.com/oauth2_user/authorize2";
 const TOKEN_URL = "https://wbsapi.withings.net/v2/oauth2";
 const API = "https://wbsapi.withings.net";
-const VERSION = "v15";
+const VERSION = "v16";
 const DAY = 86400;
+const REQUEST_BUDGET = 36; // Leave headroom below Cloudflare's subrequest limit.
+const REQUEST_PACE_MS = 350;
 const TIMEZONE = "America/New_York";
 const SCOPES = "user.info,user.metrics,user.activity,user.sleepevents";
 // Sync lock: accepts the sync token by SHA-256 fingerprint (no dependency on dashboard/secret values)
@@ -69,13 +71,78 @@ async function tokenOk(given, envSyncToken) {
 async function parseJson(r, what) {
   const raw = await r.text();
   try { return JSON.parse(raw); } catch (e) {
-    throw new Error(what + " returned non-JSON (HTTP " + r.status + "): " + raw.slice(0, 200));
+    const err = new Error(what + " returned non-JSON (HTTP " + r.status + "): " + raw.slice(0, 200));
+    err.httpStatus = r.status;
+    throw err;
   }
 }
-async function apiPost(path, params, what) {
+
+// Request state belongs to one tokens object / invocation, never to the whole isolate.
+// This prevents concurrent dashboard requests from sharing a circuit breaker.
+const REQUEST_STATES = new WeakMap();
+function requestState(tokens, options) {
+  if (!tokens || typeof tokens !== "object") throw new Error("Internal sync request state is missing");
+  let s = REQUEST_STATES.get(tokens);
+  if (!s) {
+    s = { used: 0, budget: REQUEST_BUDGET, paceMs: REQUEST_PACE_MS, lastAt: 0, stopReason: "", waitSeconds: 0, retryAfter: 0 };
+    REQUEST_STATES.set(tokens, s);
+  }
+  if (options) Object.assign(s, options);
+  return s;
+}
+function requestStopped(tokens) {
+  if (!tokens || typeof tokens !== "object") return false;
+  const s = REQUEST_STATES.get(tokens);
+  return !!(s && s.stopReason);
+}
+function requestStopError(what, s, reason, waitSeconds) {
+  if (!s.stopReason) {
+    s.stopReason = reason;
+    s.waitSeconds = reason === "rate_limit" ? Math.max(1, Math.round(waitSeconds || 60)) : 0;
+    s.retryAfter = reason === "rate_limit" ? Math.ceil(Date.now() / 1000) + s.waitSeconds : 0;
+  }
+  const remaining = Math.max(0, Math.ceil((s.retryAfter || 0) - Date.now() / 1000));
+  const wait = remaining || s.waitSeconds;
+  const message = reason === "rate_limit"
+    ? "Withings rate limit reached" + (wait ? "; retry in about " + wait + "s" : "") + ". Remaining calls were skipped."
+    : "Sync request budget reached; remaining calls were skipped to protect the Worker limit.";
+  const e = new Error(what + ": " + message);
+  e.code = reason === "rate_limit" ? "WITHINGS_RATE_LIMIT" : "REQUEST_BUDGET_REACHED";
+  e.stop = true;
+  e.waitSeconds = wait;
+  e.retryAfter = s.retryAfter || 0;
+  return e;
+}
+function isStopError(e) { return !!(e && e.stop); }
+function conciseError(e) {
+  const msg = String(e && e.message || e || "Unknown sync error").replace(/\s+/g, " ").trim();
+  return msg.length > 220 ? msg.slice(0, 217) + "..." : msg;
+}
+async function apiPost(path, params, what, tokens) {
+  const s = requestState(tokens);
+  if (s.stopReason) throw requestStopError(what, s, s.stopReason, s.waitSeconds);
+  if (s.used >= s.budget) throw requestStopError(what, s, "budget", 0);
+  const elapsed = Date.now() - s.lastAt;
+  if (s.lastAt && elapsed < s.paceMs) await new Promise((resolve) => setTimeout(resolve, s.paceMs - elapsed));
+  if (s.stopReason) throw requestStopError(what, s, s.stopReason, s.waitSeconds);
+  s.used++;
+  s.lastAt = Date.now();
   const r = await fetch(API + path, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: params });
-  const d = await parseJson(r, what);
-  if (d.status !== 0) throw new Error(what + " error " + d.status + ": " + JSON.stringify(d).slice(0, 250));
+  let d;
+  try { d = await parseJson(r, what); }
+  catch (e) {
+    if (e.httpStatus === 429 || /too many requests/i.test(e.message)) {
+      const wait = Number(r.headers.get("Retry-After")) || 60;
+      throw requestStopError(what, s, "rate_limit", wait);
+    }
+    throw e;
+  }
+  if (!d || typeof d !== "object") throw new Error(what + " returned an invalid JSON payload");
+  const body = d.body && typeof d.body === "object" ? d.body : {};
+  const wait = Number(body.wait_seconds || d.wait_seconds || r.headers.get("Retry-After")) || 0;
+  const limited = r.status === 429 || d.status === 601 || d.status === 429 || /too many requests/i.test(JSON.stringify(d));
+  if (limited) throw requestStopError(what, s, "rate_limit", wait);
+  if (d.status !== 0) throw new Error(what + " error " + d.status + ": " + JSON.stringify(body).slice(0, 160));
   return d;
 }
 
@@ -102,12 +169,14 @@ async function getTokens(env) {
   return t;
 }
 
-const CACHE_KEY = "cache:measurements:v15";
+const CACHE_KEY = "cache:measurements:v16";
 const CACHE_MAX_AGE = 11 * 3600; // seconds; four UTC triggers are filtered to two Eastern syncs
 
 
 // ---------- normalization helpers (Withings mixes arrays, objects and epoch/date strings) ----------
 function num(v, fallback = 0) { const x = Number(v); return Number.isFinite(x) ? x : fallback; }
+function metricNum(v) { if (v === undefined || v === null || v === "") return null; const x = Number(v); return Number.isFinite(x) ? x : null; }
+function metricRound(v) { const x = metricNum(v); return x === null ? null : Math.round(x); }
 function unix(v) { if (typeof v === "string" && v.trim() && !Number.isFinite(Number(v))) { const parsed = Date.parse(v); if (Number.isFinite(parsed)) return Math.floor(parsed / 1000); } let x = num(v); if (x > 1e12) x = Math.floor(x / 1000); return x; }
 function dayString(v) {
   if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
@@ -199,17 +268,19 @@ function assemblePayload(parts) {
 
   const stepRows = Array.isArray(parts.steps) ? parts.steps.map((v) => ({ key: v.date, value: v })) : Object.entries(parts.steps || {}).map(([key, value]) => ({ key, value }));
   const steps = stepRows.map(({ key, value: s }) => {
-    const activeSec = num(s.activeSec !== undefined ? s.activeSec : s.active);
-    const activeMin = activeSec ? Math.round(activeSec / 60) : Math.round(num(s.activeMin));
+    const activeSec = metricNum(s.activeSec !== undefined ? s.activeSec : s.active);
+    const activeMin = activeSec !== null ? Math.round(activeSec / 60) : metricRound(s.activeMin);
+    const minutes = (direct, raw) => {
+      if (direct !== undefined) return metricRound(direct);
+      const value = metricNum(raw); return value === null ? null : Math.round(value / 60);
+    };
     return {
-      date: dayString(s.date || key), steps: Math.round(num(s.steps)), meters: Math.round(num(s.meters !== undefined ? s.meters : s.distance)),
-      kcal: Math.round(num(s.kcal !== undefined ? s.kcal : s.calories)), totKcal: Math.round(num(s.totKcal !== undefined ? s.totKcal : s.totalcalories)),
-      activeSec: Math.round(activeSec), activeMin,
-      softMin: Math.round(num(s.softMin !== undefined ? s.softMin : num(s.soft) / 60)),
-      moderateMin: Math.round(num(s.moderateMin !== undefined ? s.moderateMin : num(s.moderate) / 60)),
-      intenseMin: Math.round(num(s.intenseMin !== undefined ? s.intenseMin : num(s.intense) / 60)),
-      elevation: Math.round(num(s.elevation)), hrAvg: Math.round(num(s.hrAvg !== undefined ? s.hrAvg : s.hr_average)),
-      hrMin: Math.round(num(s.hrMin !== undefined ? s.hrMin : s.hr_min)), hrMax: Math.round(num(s.hrMax !== undefined ? s.hrMax : s.hr_max)),
+      date: dayString(s.date || key), steps: metricRound(s.steps), meters: metricRound(s.meters !== undefined ? s.meters : s.distance),
+      kcal: metricRound(s.kcal !== undefined ? s.kcal : s.calories), totKcal: metricRound(s.totKcal !== undefined ? s.totKcal : s.totalcalories),
+      activeSec: metricRound(activeSec), activeMin,
+      softMin: minutes(s.softMin, s.soft), moderateMin: minutes(s.moderateMin, s.moderate), intenseMin: minutes(s.intenseMin, s.intense),
+      elevation: metricRound(s.elevation), hrAvg: metricRound(s.hrAvg !== undefined ? s.hrAvg : s.hr_average),
+      hrMin: metricRound(s.hrMin !== undefined ? s.hrMin : s.hr_min), hrMax: metricRound(s.hrMax !== undefined ? s.hrMax : s.hr_max),
       hrZones: s.hrZones || null,
     };
   }).filter((v) => v.date).sort((a, b) => a.date.localeCompare(b.date));
@@ -237,9 +308,21 @@ function assemblePayload(parts) {
   };
   replaceWithSampleBuckets(hourMap, samples);
   replaceWithSampleBuckets(sleepHourMap, sleepSamples);
-  const partial = [...(parts.partial || [])];
-  (raw.errors || []).forEach((e) => partial.push("rawSleep: " + String(e).slice(0, 160)));
-  (intra.errors || []).forEach((e) => partial.push("intraday: " + String(e).slice(0, 160)));
+  const partial = [];
+  const addPartial = (value) => {
+    let msg = conciseError(value);
+    if (/rate limit|too many requests|error 601/i.test(msg)) {
+      const matched = msg.match(/about\s+(\d+)s/i);
+      const wait = num(parts.waitSeconds, 0) || Number(matched && matched[1]) || 0;
+      msg = "Withings rate limit reached" + (wait ? "; retry in about " + wait + "s" : "") + ". Imported data was kept.";
+    } else if (/request budget reached/i.test(msg)) {
+      msg = "Sync request budget reached; remaining sources were skipped. Imported data was kept.";
+    }
+    if (msg && !partial.includes(msg)) partial.push(msg);
+  };
+  (parts.partial || []).forEach(addPartial);
+  (raw.errors || []).forEach((e) => addPartial("rawSleep: " + conciseError(e)));
+  (intra.errors || []).forEach((e) => addPartial("intraday: " + conciseError(e)));
   const cleanMetrics = (source) => Object.fromEntries(Object.entries(source || {}).map(([k, vals]) => [k, uniqueSamples(vals, k).map((v) => ({ h: v.h, value: v.value }))]).filter(([, vals]) => vals.length));
   const intradayMetrics = cleanMetrics(intra.metrics), sleepMetrics = cleanMetrics(raw.metrics);
   return {
@@ -259,29 +342,49 @@ function assemblePayload(parts) {
     sleepSamples,
     intradayMetrics,
     sleepMetrics,
-    partial,
+    partial: partial.slice(0, 12),
+    stopReason: parts.stopReason || "",
+    retryAfter: num(parts.retryAfter, 0) || null,
+    waitSeconds: num(parts.waitSeconds, 0),
+    requestCount: num(parts.requestCount, 0),
   };
+}
+
+function applyRequestStop(parts, tokens) {
+  const s = requestState(tokens);
+  if (!s.stopReason) return false;
+  parts.stopReason = s.stopReason;
+  parts.retryAfter = s.retryAfter || 0;
+  parts.waitSeconds = s.waitSeconds || 0;
+  parts.partial.push(s.stopReason === "rate_limit"
+    ? "Withings rate limit reached; retry in about " + (s.waitSeconds || 60) + "s. Imported data was kept."
+    : "Sync request budget reached; remaining sources were skipped. Imported data was kept.");
+  return true;
 }
 
 async function buildPayload(env) {
   const now = Math.floor(Date.now() / 1000);
   const startSec = now - 90 * DAY;
   const tokens = await getTokens(env);
+  requestState(tokens, { budget: REQUEST_BUDGET, paceMs: REQUEST_PACE_MS });
   const parts = { partial: [] };
   const tasks = [
     ["meas", () => fetchMeasures(tokens, startSec, now)],
     ["sleep", () => fetchSleep(tokens, startSec, now)],
     ["steps", () => fetchSteps(tokens, startSec, now, true)],
     ["workouts", () => fetchWorkouts(tokens, startSec, now, true)],
-    ["rawSleep", () => fetchSleepRaw(tokens, now - 3 * DAY, now)],
+    // Raw series are a recent-window bonus. Daily summaries carry full history.
+    ["rawSleep", () => fetchSleepRaw(tokens, now - DAY, now)],
     ["intraday", () => fetchIntraday(tokens, 2)],
     ["devices", () => fetchDevices(tokens)],
   ];
-  const results = await Promise.allSettled(tasks.map(([, fn]) => fn()));
-  results.forEach((r, i) => {
-    if (r.status === "fulfilled") parts[tasks[i][0]] = r.value;
-    else parts.partial.push(tasks[i][0] + ": " + String(r.reason && r.reason.message || r.reason).slice(0, 160));
-  });
+  // Sequential calls make the pacing and rate-limit circuit breaker effective.
+  for (const [name, fn] of tasks) {
+    try { parts[name] = await fn(); }
+    catch (e) { parts.partial.push(name + ": " + conciseError(e)); }
+    if (applyRequestStop(parts, tokens)) break;
+  }
+  parts.requestCount = requestState(tokens).used;
   return assemblePayload(parts);
 }
 
@@ -290,7 +393,9 @@ async function cachedPayload(env) {
   if (raw) {
     try {
       const c = JSON.parse(raw);
-      if (c.t > Date.now() / 1000 - CACHE_MAX_AGE && c.d && c.d.version === VERSION && !(c.d.partial && c.d.partial.length)) return c.d;
+      // A partial optional source must not trigger a rebuild storm on every open.
+      // Its warning remains visible in the payload and in the app.
+      if (c.t > Date.now() / 1000 - CACHE_MAX_AGE && c.d && c.d.version === VERSION) return c.d;
     } catch (e) {}
   }
   return null;
@@ -301,7 +406,7 @@ async function fetchMeasures(tokens, startSec, endSec) {
   const d = await apiPost("/measure", new URLSearchParams({
     action: "getmeas", access_token: tokens.access_token,
     startdate: String(startSec), enddate: String(endSec || Math.floor(Date.now() / 1000)),
-  }), "Measure API");
+  }), "Measure API", tokens);
   const weight = {}, rhr = {}, metrics = [];
   rows(d.body && d.body.measuregrps).forEach(({ value: g }) => {
     rows(g && g.measures).forEach(({ value: m }) => {
@@ -326,14 +431,17 @@ async function sleepSummaryRequest(tokens, startSec, endSec, fields) {
     action: "getsummary", access_token: tokens.access_token, data_fields: fields,
     startdateymd: ymd(new Date((startSec - DAY) * 1000)),
     enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
-  }), "Sleep API");
+  }), "Sleep API", tokens);
 }
 async function fetchSleep(tokens, startSec, endSec) {
   const core = "asleepduration,sleepingduration,hr_min,deepsleepduration,lightsleepduration,remsleepduration,wakeupduration,sleep_efficiency,total_timeinbed";
   const full = core + ",hr_average,hr_max,sleep_latency,durationtosleep,durationtowakeup,waso,out_of_bed_count,rmssd_start_avg,rmssd_end_avg,snoring,snoringepisodecount,apnea_hypopnea_index,breathing_disturbances_intensity,nb_rem_episodes";
   let d;
   try { d = await sleepSummaryRequest(tokens, startSec, endSec, full); }
-  catch (e) { d = await sleepSummaryRequest(tokens, startSec, endSec, core); }
+  catch (e) {
+    if (isStopError(e) || requestStopped(tokens)) throw e;
+    d = await sleepSummaryRequest(tokens, startSec, endSec, core);
+  }
   const sleep = {};
   rows(d.body && d.body.series).forEach(({ key, value: s }) => {
     const data = s.data || {};
@@ -372,36 +480,44 @@ async function fetchSteps(tokens, startSec, endSec, extras = true) {
     startdateymd: ymd(new Date(startSec * 1000)), enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
     data_fields: fields,
   });
-  let d = await apiPost("/v2/measure", params(core), "Activity API");
-  if (extras) { try { d = await apiPost("/v2/measure", params(full), "Activity extras API"); } catch (e) {} }
+  let d;
+  try { d = await apiPost("/v2/measure", params(extras ? full : core), "Activity API", tokens); }
+  catch (e) {
+    if (!extras || isStopError(e) || requestStopped(tokens)) throw e;
+    d = await apiPost("/v2/measure", params(core), "Activity core fallback API", tokens);
+  }
   const steps = {};
   rows(d.body && d.body.activities).forEach(({ key, value: a }) => {
     const day = dayString(a.date || key); if (!day) return;
+    const active = metricNum(a.active);
+    const zones = [a.hr_zone_0, a.hr_zone_1, a.hr_zone_2, a.hr_zone_3].map(metricNum);
     steps[day] = {
-      steps: num(a.steps), meters: Math.round(num(a.distance)), kcal: Math.round(num(a.calories)), totKcal: Math.round(num(a.totalcalories)),
-      activeSec: Math.round(num(a.active)), activeMin: Math.round(num(a.active) / 60),
-      softMin: Math.round(num(a.soft) / 60), moderateMin: Math.round(num(a.moderate) / 60), intenseMin: Math.round(num(a.intense) / 60),
-      elevation: Math.round(num(a.elevation)), hrAvg: Math.round(num(a.hr_average)), hrMin: Math.round(num(a.hr_min)), hrMax: Math.round(num(a.hr_max)),
-      hrZones: [num(a.hr_zone_0), num(a.hr_zone_1), num(a.hr_zone_2), num(a.hr_zone_3)],
+      steps: metricRound(a.steps), meters: metricRound(a.distance), kcal: metricRound(a.calories), totKcal: metricRound(a.totalcalories),
+      activeSec: metricRound(active), activeMin: active === null ? null : Math.round(active / 60),
+      softMin: metricNum(a.soft) === null ? null : Math.round(metricNum(a.soft) / 60), moderateMin: metricNum(a.moderate) === null ? null : Math.round(metricNum(a.moderate) / 60), intenseMin: metricNum(a.intense) === null ? null : Math.round(metricNum(a.intense) / 60),
+      elevation: metricRound(a.elevation), hrAvg: metricRound(a.hr_average), hrMin: metricRound(a.hr_min), hrMax: metricRound(a.hr_max),
+      hrZones: zones.some((v) => v !== null) ? zones : null,
     };
   });
   return steps;
 }
 
-// Raw sleep is optional and device/plan dependent. Query in 24-hour windows; never let it block summary sync.
+// Raw sleep is optional and device/plan dependent. Fetch only the latest 24 hours;
+// older raw samples already imported in the app are preserved by its sparse merge.
 async function fetchSleepRaw(tokens, startSec, endSec) {
   const nights = {}, hrvMap = {}, hours = {}, samples = [], metrics = {}, errors = [], seen = new Set(), seenHr = new Set();
   const end = endSec || Math.floor(Date.now() / 1000);
+  const latestStart = Math.max(startSec, end - DAY);
   let calls = 0;
-  for (let cs = Math.floor(startSec / DAY) * DAY; cs < end && calls < 5; cs += DAY) {
-    const from = cs - 12 * 3600, to = Math.min(cs + 12 * 3600, end);
+  for (let cs = latestStart; cs < end && calls < 1; cs += DAY) {
+    const from = cs, to = Math.min(cs + DAY, end);
     if (to <= from) continue;
     calls++;
     try {
       const d = await apiPost("/v2/sleep", new URLSearchParams({
         action: "get", access_token: tokens.access_token, data_fields: "hr,rr,snoring,sdnn_1,rmssd,mvt_score",
         startdate: String(from), enddate: String(to),
-      }), "Sleep series API");
+      }), "Sleep series API", tokens);
       rows(d.body && d.body.series).forEach(({ key, value: s }) => {
         const data = s.data || {};
         const start = unix(pick(s, data, ["startdate", "start"], 0)) || unix(key);
@@ -438,7 +554,10 @@ async function fetchSleepRaw(tokens, startSec, endSec) {
           });
         });
       });
-    } catch (e) { errors.push(String(e.message || e).slice(0, 120)); }
+    } catch (e) {
+      errors.push(conciseError(e));
+      if (isStopError(e) || requestStopped(tokens)) break;
+    }
   }
   const nightOut = Object.values(nights).map((r) => ({
     date: r.date, sleep: Math.round(r.sleepSec / 60), start: r.start, end: r.end,
@@ -491,18 +610,21 @@ async function fetchIntraday(tokens, days) {
     const ce = Math.min(cs + DAY, end);
     const params = (fields) => new URLSearchParams({ action: "getintradayactivity", access_token: tokens.access_token, startdate: String(cs), enddate: String(ce), data_fields: fields });
     const call = async (fields, label) => {
-      try { process(await apiPost("/v2/measure", params(fields), label)); return true; }
-      catch (e) { errors.push(label + ": " + String(e.message || e).slice(0, 120)); return false; }
+      try { process(await apiPost("/v2/measure", params(fields), label, tokens)); return true; }
+      catch (e) { errors.push(label + ": " + conciseError(e)); return false; }
     };
     const coreOk = await call("heart_rate,steps,distance,calories,duration", "Intraday core API");
+    if (requestStopped(tokens)) break;
     if (!coreOk) {
       await call("heart_rate", "Intraday HR fallback API");
+      if (requestStopped(tokens)) break;
       await call("steps,distance,calories,duration", "Intraday activity fallback API");
+      if (requestStopped(tokens)) break;
     }
-    await call("elevation,stroke,pool_lap", "Intraday activity extras API");
-    await call("spo2_auto", "Intraday SpO2 API");
-    await call("rmssd,sdnn1,hrv_quality", "Intraday HRV API");
-    await call("core_body_temperature,rr,chest_movement_rate", "Intraday temperature/respiration API");
+    // One optional combined request instead of four parallel field-group calls.
+    // Core data is already safe if a device rejects this optional group.
+    await call("elevation,stroke,pool_lap,spo2_auto,rmssd,sdnn1,hrv_quality,core_body_temperature,rr,chest_movement_rate", "Intraday optional API");
+    if (requestStopped(tokens)) break;
   }
   Object.keys(metrics).forEach((k) => { metrics[k] = uniqueSamples(metrics[k], k).slice(-500).map((v) => ({ h: v.h, value: v.value })); });
   return { hours: finalizeHours(hours), samples: uniqueSamples(samples, "intraday").slice(-800), metrics, errors };
@@ -520,8 +642,12 @@ async function fetchWorkouts(tokens, startSec, endSec, extras = true) {
       startdateymd: ymd(new Date(startSec * 1000)), enddateymd: ymd(new Date((endSec || Math.floor(Date.now() / 1000)) * 1000)),
       data_fields: fields, offset: String(offset),
     });
-    let d = await apiPost("/v2/measure", params(core), "Workouts API");
-    if (extras) { try { d = await apiPost("/v2/measure", params(full), "Workouts extras API"); } catch (e) {} }
+    let d;
+    try { d = await apiPost("/v2/measure", params(extras ? full : core), "Workouts API", tokens); }
+    catch (e) {
+      if (!extras || isStopError(e) || requestStopped(tokens)) throw e;
+      d = await apiPost("/v2/measure", params(core), "Workouts core fallback API", tokens);
+    }
     const b = d.body || {};
     const series = rows(b.series);
     series.forEach(({ key, value: s }) => {
@@ -553,7 +679,7 @@ async function fetchWorkouts(tokens, startSec, endSec, extras = true) {
 
 async function fetchDevices(tokens) {
   try {
-    const d = await apiPost("/v2/user", new URLSearchParams({ action: "getdevice", access_token: tokens.access_token }), "Devices API");
+    const d = await apiPost("/v2/user", new URLSearchParams({ action: "getdevice", access_token: tokens.access_token }), "Devices API", tokens);
     return rows(d.body && d.body.devices).map(({ value: x }) => ({ model: x.model || x.name || "Withings device", model_id: x.model_id || x.model || "", type: x.type || x.category || "", brand: x.brand || "Withings" }));
   } catch (e) { return []; }
 }
@@ -633,7 +759,7 @@ export default {
       if (!(await tokenOk(url.searchParams.get("token") || "", c.sync_token))) {
         return jerr("Invalid or missing token", 401);
       }
-      const lines = ["=== withings-sync v15 debug ==="];
+      const lines = ["=== withings-sync " + VERSION + " debug ==="];
       const report = (ok, name, info) => lines.push((ok ? "OK   " : "FAIL ") + name + (info ? ": " + info : ""));
       report(true, "env", "client_id set: " + !!c.client_id + ", client_secret set: " + !!c.client_secret + ", KV binding: " + !!env.WITHINGS_KV);
       if (!env.WITHINGS_KV) return txt(lines.join("\n") + "\nSTOP: KV binding missing (add binding WITHINGS_KV, then Deploy)");
@@ -651,9 +777,11 @@ export default {
         ["activity (steps)", () => fetchSteps(tokens, Math.floor(Date.now() / 1000) - 7 * DAY).then((r) => Object.keys(r).length + " days")],
         ["workouts", () => fetchWorkouts(tokens, Math.floor(Date.now() / 1000) - 30 * DAY).then((r) => r.length + " workouts")],
       ];
+      requestState(tokens, { budget: REQUEST_BUDGET, paceMs: REQUEST_PACE_MS });
       for (const [name, fn] of tests) {
+        if (requestStopped(tokens)) { report(false, "remaining tests", "skipped after sync stop"); break; }
         try { report(true, name, await fn()); }
-        catch (e) { report(false, name, String(e.message || e).slice(0, 300)); }
+        catch (e) { report(false, name, conciseError(e)); }
       }
       lines.push("=== end ===");
       return txt(lines.join("\n"));
@@ -664,28 +792,26 @@ export default {
       try {
         if (!env.WITHINGS_KV) return jerr("KV binding missing", 500);
         const tokens = await getTokens(env);
+        requestState(tokens, { budget: REQUEST_BUDGET, paceMs: 450 });
         const to = parseInt(url.searchParams.get("to") || "0") || Math.floor(Date.now() / 1000);
         const years = Math.min(3, Math.max(1, parseInt(url.searchParams.get("years") || "2")));
         const from = to - years * 365 * DAY;
         const parts = { meas: { rhr: {}, weight: {}, metrics: [] }, sleep: {}, steps: {}, workouts: [], hrv: [], rawSleep: { nights: [], hrv: [], hours: [], samples: [], metrics: {}, errors: [] }, partial: [] };
         const CHUNK = 180 * DAY;
+        const attempt = async (name, cs, fn) => {
+          try { await fn(); }
+          catch (e) { parts.partial.push(name + " " + ymd(new Date(cs * 1000)) + ": " + conciseError(e)); }
+          return !applyRequestStop(parts, tokens);
+        };
         for (let cs = from; cs < to; cs += CHUNK) {
           const ce = Math.min(cs + CHUNK, to);
-          try { const r = await fetchMeasures(tokens, cs, ce); Object.assign(parts.meas.rhr, r.rhr); Object.assign(parts.meas.weight, r.weight); parts.meas.metrics.push(...r.metrics); }
-          catch (e) { parts.partial.push("measures " + ymd(new Date(cs * 1000))); }
-          try { const r = await fetchSleep(tokens, cs, ce); Object.entries(r).forEach(([day, v]) => { const rec = normalizeSleep(day, v); parts.sleep[day] = mergeSleep(parts.sleep[day] || {}, rec); }); }
-          catch (e) { parts.partial.push("sleep " + ymd(new Date(cs * 1000))); }
-          try { const r = await fetchSteps(tokens, cs, ce, false); Object.entries(r).forEach(([day, v]) => { if (!parts.steps[day] || num(v.steps) > num(parts.steps[day].steps)) parts.steps[day] = v; }); }
-          catch (e) { parts.partial.push("steps " + ymd(new Date(cs * 1000))); }
-          try { parts.workouts.push(...await fetchWorkouts(tokens, cs, ce, false)); }
-          catch (e) { parts.partial.push("workouts " + ymd(new Date(cs * 1000))); }
-          try {
-            const r = await fetchSleepRaw(tokens, Math.max(cs, ce - 3 * DAY), ce);
-            parts.rawSleep.nights.push(...r.nights); parts.rawSleep.hrv.push(...r.hrv); parts.rawSleep.hours.push(...r.hours); parts.rawSleep.samples.push(...r.samples); parts.hrv.push(...r.hrv);
-            Object.entries(r.metrics || {}).forEach(([k, vals]) => { (parts.rawSleep.metrics[k] || (parts.rawSleep.metrics[k] = [])).push(...vals); });
-            parts.rawSleep.errors.push(...(r.errors || []));
-          } catch (e) { parts.partial.push("hrv " + ymd(new Date(cs * 1000))); }
+          // Daily summaries only: no raw-sleep or intraday fan-out in history.
+          if (!await attempt("measures", cs, async () => { const r = await fetchMeasures(tokens, cs, ce); Object.assign(parts.meas.rhr, r.rhr); Object.assign(parts.meas.weight, r.weight); parts.meas.metrics.push(...r.metrics); })) break;
+          if (!await attempt("sleep", cs, async () => { const r = await fetchSleep(tokens, cs, ce); Object.entries(r).forEach(([day, v]) => { const rec = normalizeSleep(day, v); parts.sleep[day] = mergeSleep(parts.sleep[day] || {}, rec); }); })) break;
+          if (!await attempt("steps", cs, async () => { const r = await fetchSteps(tokens, cs, ce, false); Object.entries(r).forEach(([day, v]) => { if (!parts.steps[day] || num(v.steps) > num(parts.steps[day].steps)) parts.steps[day] = v; }); })) break;
+          if (!await attempt("workouts", cs, async () => { parts.workouts.push(...await fetchWorkouts(tokens, cs, ce, false)); })) break;
         }
+        parts.requestCount = requestState(tokens).used;
         return jok(assemblePayload(parts));
       } catch (e) { return jerr(e.message || "Backfill failed", 500); }
     }
@@ -713,6 +839,9 @@ export default {
           "sleep HR samples: " + (d.sleepSamples || []).length,
           "intraday metric series: " + Object.keys(d.intradayMetrics || {}).join(", "),
           "sleep metric series: " + Object.keys(d.sleepMetrics || {}).join(", "),
+          "Withings API calls: " + (d.requestCount || 0),
+          "stop reason: " + (d.stopReason || "none"),
+          "retry after: " + (d.retryAfter || "not set"),
           "cache refreshed by this report",
           "partial: " + (d.partial && d.partial.length ? d.partial.join(" | ") : "none"),
         ].join("\n"));
@@ -732,7 +861,7 @@ export default {
       } catch (e) { return jerr(e.message || "Sync failed", 500); }
     }
 
-    return new Response("Withings sync service v15. See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
+    return new Response("Withings sync service " + VERSION + ". See withings/README.md in the cardio-vo2-tracker repo.", { headers: CORS });
   },
 };
 
