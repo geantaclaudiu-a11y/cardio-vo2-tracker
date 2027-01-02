@@ -527,7 +527,8 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast"><div class="muted" id="verStamp" style="text-align:center;margin:18px 0 4px;font-size:.68rem;letter-spacing:.04em"></div>
+  </div>
 
 <script>
 // ---------- state ----------
@@ -653,6 +654,7 @@ function applyTheme(t){
   save("ft30b_theme", t);
 }
 function toggleTheme(){ applyTheme(document.documentElement.getAttribute("data-theme")==="dark" ? "light" : "dark"); }
+document.addEventListener("DOMContentLoaded",()=>{const v=document.getElementById("verStamp");if(v)v.textContent="Cardio & VO2 app v16 · sync service v14";});
 (function(){
   const pref="dark";
   applyTheme(load("ft30b_theme", pref));
